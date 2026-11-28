@@ -1,0 +1,64 @@
+apiVersion: direwolf.games-on-whales.github.io/v1alpha1
+kind: App
+metadata:
+  name: game-recompile
+  namespace: house
+spec:
+  id: 12
+  title: Game_Recompile
+  isHDRSupported: false
+  appAssetWebP: UklGRlAAAABXRUJQVlA4IEQAAADwAQCdASoBAAEAAkA4JZQCdAEO/hOMAAD+9f/e/fn3/vf+7/3v/e/94AAAAAAA
+  wolfConfig:
+    startVirtualCompositor: true
+    startAudioServer: true
+    runner:
+      type: process
+      runCommand: sleep infinity
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        supplementalGroups: [996]
+      containers:
+        - name: game-recompile
+          image: ghcr.io/jefflouisma/game-recompile-runtime@sha256:e81e7c11f41ced22dc78d5ed027ad5fee0753fc52cc8809fbc074fa8fc5e5bf2
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/game-recompile-session", "--hold"]
+          env:
+            - name: WINEDLLOVERRIDES
+              value: winemenubuilder.exe=d;d3dcompiler_47=n,b
+          resources:
+            requests:
+              cpu: "2"
+              memory: 4Gi
+            limits:
+              cpu: "16"
+              memory: 32Gi
+          securityContext:
+            privileged: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          volumeMounts:
+            - name: game
+              mountPath: /game
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: bin
+              mountPath: /opt/game-recompile/bin
+              readOnly: true
+            - name: home
+              mountPath: /home/game-recompile
+      volumes:
+        - name: game
+          hostPath:
+            path: /home/jeff/game-recompile/title
+            type: Directory
+        - name: bin
+          hostPath:
+            path: /home/jeff/game-recompile/bin
+            type: Directory
+        - name: home
+          hostPath:
+            path: /home/jeff/game-recompile/home
+            type: Directory
