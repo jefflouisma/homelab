@@ -21,7 +21,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: game-recompile
-          image: ghcr.io/jefflouisma/game-recompile-runtime@sha256:e81e7c11f41ced22dc78d5ed027ad5fee0753fc52cc8809fbc074fa8fc5e5bf2
+          image: ghcr.io/jefflouisma/game-recompile-runtime@sha256:4436f1f4e364de981158d7f14b10e497bc883e3f067b8c79329de5019beb5ca3
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/game-recompile-session", "--hold"]
           env:
