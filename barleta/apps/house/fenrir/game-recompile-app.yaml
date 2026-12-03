@@ -27,6 +27,10 @@ spec:
           env:
             - name: WINEDLLOVERRIDES
               value: winemenubuilder.exe=d;d3dcompiler_47=n,b
+            - name: __GL_SHADER_DISK_CACHE_SIZE
+              value: "8589934592"
+            - name: __GL_SHADER_DISK_CACHE_SKIP_CLEANUP
+              value: "1"
           resources:
             requests:
               cpu: "2"
