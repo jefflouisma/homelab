@@ -21,10 +21,15 @@ class LaunchPathTests(unittest.TestCase):
         documents = [document for path in app_directory.glob("*.yaml")
                      for document in yaml.safe_load_all(path.read_text())
                      if isinstance(document, dict)]
-        apps = [document["metadata"]["name"] for document in documents
-                if document.get("kind") == "App"]
+        apps = [document for document in documents if document.get("kind") == "App"]
         # Cove is offline; its manifest is kept disabled so it can be restored with saved profiles.
-        self.assertCountEqual(apps, ["emudeck"])
+        self.assertCountEqual([app["metadata"]["name"] for app in apps], ["emudeck", "game-recompile"])
+        package_consumers = [
+            app["metadata"]["name"] for app in apps
+            if any(volume.get("persistentVolumeClaim", {}).get("claimName") == "fenrir-packages"
+                   for volume in app["spec"]["template"]["spec"].get("volumes", []))
+        ]
+        self.assertEqual(package_consumers, ["emudeck"])
         self.assertTrue((app_directory / "cove-app.yaml.disabled").is_file())
         configmaps = {document["metadata"]["name"] for document in documents
                       if document.get("kind") == "ConfigMap"}
