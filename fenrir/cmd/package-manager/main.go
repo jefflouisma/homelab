@@ -10,9 +10,11 @@ import (
 	"syscall"
 	"time"
 
+	direwolfv1 "games-on-whales.github.io/direwolf/pkg/generated/clientset/versioned/typed/api/v1alpha1"
 	"games-on-whales.github.io/direwolf/pkg/packages"
 	"games-on-whales.github.io/direwolf/pkg/util"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	corev1 "k8s.io/client-go/kubernetes/typed/core/v1"
 )
 
 func main() {
@@ -25,17 +27,7 @@ func main() {
 	}
 	namespace := os.Getenv("POD_NAMESPACE")
 	sessions := func(ctx context.Context) (int, error) {
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		s, err := direwolf.DirewolfV1alpha1().Sessions(namespace).List(ctx, metav1.ListOptions{})
-		if err != nil {
-			return 0, err
-		}
-		p, err := kube.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{LabelSelector: "direwolf/app=emudeck"})
-		if err != nil {
-			return 0, err
-		}
-		return len(s.Items) + len(p.Items), nil
+		return activeEmuDeckSessions(ctx, direwolf.DirewolfV1alpha1().Sessions(namespace), kube.CoreV1().Pods(namespace))
 	}
 	client := &http.Client{Timeout: 5 * time.Minute}
 	installer := packages.Installer{Root: packages.DefaultRoot, Client: client, Probe: packages.Probe}
@@ -45,7 +37,7 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	manager, err := packages.New(packages.DefaultRoot, packages.Sources{Client: client, GitHub: "https://api.github.com", GitLab: "https://gitlab.com/api/v4", Eden: "https://git.eden-emu.dev/api/v1"}, installer, sessions)
+	manager, err := packages.New(packages.DefaultRoot, packages.Sources{Client: client, GitHub: "https://api.github.com", GitLab: "https://gitlab.com/api/v4", ESDE: "https://git.es-de.org/api/v1", Eden: "https://git.eden-emu.dev/api/v1"}, installer, sessions)
 	if err != nil {
 		slog.Error("initialize packages", "error", err)
 		os.Exit(1)
@@ -67,4 +59,25 @@ func main() {
 	}
 	cancel()
 	<-finished
+}
+
+// EmuDeck is the only streaming app that mounts the managed packages.
+func activeEmuDeckSessions(ctx context.Context, sessions direwolfv1.SessionInterface, pods corev1.PodInterface) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	streams, err := sessions.List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return 0, err
+	}
+	workers, err := pods.List(ctx, metav1.ListOptions{LabelSelector: "direwolf/app=emudeck"})
+	if err != nil {
+		return 0, err
+	}
+	count := len(workers.Items)
+	for _, stream := range streams.Items {
+		if stream.Spec.GameReference.Name == "emudeck" {
+			count++
+		}
+	}
+	return count, nil
 }

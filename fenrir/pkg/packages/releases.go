@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -101,6 +100,8 @@ type Sources struct {
 	Client *http.Client
 	GitHub string
 	GitLab string
+	// ESDE is the official Forgejo API hosting ES-DE releases.
+	ESDE string
 	// Eden is the Forgejo API hosting Eden's releases.
 	Eden string
 }
@@ -250,6 +251,63 @@ func (s Sources) latestEden(ctx context.Context) (Release, error) {
 	return Release{Version: release.Tag, URL: download, SHA1: fields["SHA-1"]}, nil
 }
 
+func (s Sources) latestESDE(ctx context.Context) (Release, error) {
+	const filename = "ES-DE_x64.AppImage"
+	const packageName = "ES-DE_Stable"
+	var release struct {
+		Tag    string `json:"tag_name"`
+		Assets []struct {
+			Name string `json:"name"`
+			URL  string `json:"browser_download_url"`
+		} `json:"assets"`
+	}
+	if err := s.get(ctx, s.ESDE+"/repos/application/es-de-frontend/releases/latest", &release); err != nil {
+		return Release{}, fmt.Errorf("ES-DE release feed: %w", err)
+	}
+	var download string
+	for _, asset := range release.Assets {
+		if asset.Name == filename {
+			download = asset.URL
+			break
+		}
+	}
+	if download == "" {
+		return Release{}, fmt.Errorf("ES-DE release has no x64 AppImage")
+	}
+
+	// The official release feed links the binary but does not publish a digest.
+	// GitLab's public package registry still publishes SHA-256 for the exact stable version and file.
+	version := strings.TrimPrefix(release.Tag, "v")
+	registry := s.GitLab + "/projects/18817634/packages"
+	query := url.Values{"package_name": {packageName}, "package_type": {"generic"}, "package_version": {version}}
+	var entries []struct {
+		ID      int    `json:"id"`
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if err := s.get(ctx, registry+"?"+query.Encode(), &entries); err != nil {
+		return Release{}, fmt.Errorf("ES-DE package registry: %w", err)
+	}
+	for _, entry := range entries {
+		if entry.Name != packageName || entry.Version != version {
+			continue
+		}
+		var files []struct {
+			Name string `json:"file_name"`
+			SHA  string `json:"file_sha256"`
+		}
+		if err := s.get(ctx, fmt.Sprintf("%s/%d/package_files?per_page=100", registry, entry.ID), &files); err != nil {
+			return Release{}, fmt.Errorf("ES-DE package checksum: %w", err)
+		}
+		for _, file := range files {
+			if file.Name == filename {
+				return Release{Version: release.Tag, URL: download, SHA256: file.SHA}, nil
+			}
+		}
+	}
+	return Release{}, fmt.Errorf("ES-DE %s has no published x64 AppImage checksum", release.Tag)
+}
+
 func (s Sources) Latest(ctx context.Context, component Component) (Release, error) {
 	var result Release
 	switch component {
@@ -269,52 +327,9 @@ func (s Sources) Latest(ctx context.Context, component Component) (Release, erro
 			return result, err
 		}
 	case EmuDeck:
-		var release struct {
-			Tag    string `json:"tag_name"`
-			Assets struct {
-				Links []struct {
-					Name string `json:"name"`
-					URL  string `json:"url"`
-				} `json:"links"`
-			} `json:"assets"`
-		}
-		if err := s.get(ctx, s.GitLab+"/projects/18817634/releases/permalink/latest", &release); err != nil {
+		var err error
+		if result, err = s.latestESDE(ctx); err != nil {
 			return result, err
-		}
-		var download string
-		for _, link := range release.Assets.Links {
-			if link.Name == "ES-DE_x64.AppImage" {
-				download = link.URL
-			}
-		}
-		if download == "" {
-			return result, fmt.Errorf("ES-DE release has no x64 AppImage")
-		}
-		var entries []struct {
-			ID      int    `json:"id"`
-			Version string `json:"version"`
-		}
-		endpoint := s.GitLab + "/projects/18817634/packages?package_name=ES-DE_Stable&package_version=" + url.QueryEscape(strings.TrimPrefix(release.Tag, "v")) + "&per_page=100"
-		if err := s.get(ctx, endpoint, &entries); err != nil {
-			return result, err
-		}
-		for _, entry := range entries {
-			if entry.Version != strings.TrimPrefix(release.Tag, "v") {
-				continue
-			}
-			var files []struct {
-				ID   int    `json:"id"`
-				Name string `json:"file_name"`
-				SHA  string `json:"file_sha256"`
-			}
-			if err := s.get(ctx, fmt.Sprintf("%s/projects/18817634/packages/%d/package_files?per_page=100", s.GitLab, entry.ID), &files); err != nil {
-				return result, err
-			}
-			for _, file := range files {
-				if file.Name == "ES-DE_x64.AppImage" && strings.Contains(download, "/"+strconv.Itoa(file.ID)+"/") {
-					result = Release{Version: release.Tag, URL: download, SHA256: file.SHA}
-				}
-			}
 		}
 	default:
 		return result, fmt.Errorf("unknown component %q", component)

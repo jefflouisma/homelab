@@ -135,10 +135,10 @@ async function refresh() {
 }
 
 const outcomes = {
-    check: "Checking for releases and staging the latest verified package.",
-    apply: "Update queued. It will apply after active sessions end.",
+    check: "Update check requested.",
+    apply: "Update queued. It will apply after EmuDeck sessions end.",
     cancel: "Queued change cancelled.",
-    rollback: "Rollback queued. It will apply after active sessions end.",
+    rollback: "Rollback queued. It will apply after EmuDeck sessions end.",
 };
 
 async function action(id, command) {

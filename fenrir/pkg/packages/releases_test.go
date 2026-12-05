@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,18 +20,21 @@ func TestOfficialReleaseResolutionSelectsLinuxAndMatchingChecksum(t *testing.T) 
 			json.NewEncoder(w).Encode(map[string]any{"tag_name": "PS5Plus-1", "assets": []map[string]string{{"name": "PS5Plus-1-Linux-x86_64.tar.gz", "browser_download_url": "https://github.com/ps5plus", "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}}})
 		case "/repos/shadps4-emu/shadPS4/releases/latest":
 			json.NewEncoder(w).Encode(map[string]any{"tag_name": "v.0.21.0", "assets": []map[string]string{{"name": "shadps4-macos-sdl-0.21.0.zip", "browser_download_url": "https://github.com/macos", "digest": "sha256:" + strings.Repeat("e", 64)}, {"name": "shadps4-linux-sdl-0.21.0.zip", "browser_download_url": "https://github.com/shadps4", "digest": "sha256:" + strings.Repeat("d", 64)}}})
-		case "/projects/18817634/releases/permalink/latest":
-			w.Write([]byte(`{"tag_name":"v4.0.0","assets":{"links":[{"name":"ES-DE_x64_SteamDeck.AppImage","url":"https://wrong"},{"name":"ES-DE_x64.AppImage","url":"https://gitlab.com/files/999/download"}]}}`))
+		case "/repos/application/es-de-frontend/releases/latest":
+			w.Write([]byte(`{"tag_name":"v4.0.0","assets":[{"name":"ES-DE_x64_SteamDeck.AppImage","browser_download_url":"https://packages.es-de.org/steamdeck"},{"name":"ES-DE_x64.AppImage","browser_download_url":"https://packages.es-de.org/release/4.0.0/ES-DE_x64.AppImage"}]}`))
 		case "/projects/18817634/packages":
-			w.Write([]byte(`[{"id":42,"version":"4.0.0"}]`))
+			assert.Equal(t, "ES-DE_Stable", r.URL.Query().Get("package_name"))
+			assert.Equal(t, "4.0.0", r.URL.Query().Get("package_version"))
+			assert.Equal(t, "generic", r.URL.Query().Get("package_type"))
+			w.Write([]byte(`[{"id":40,"name":"ES-DE_Stable_Debug","version":"4.0.0"},{"id":41,"name":"ES-DE_Stable","version":"3.5.0"},{"id":42,"name":"ES-DE_Stable","version":"4.0.0"}]`))
 		case "/projects/18817634/packages/42/package_files":
-			w.Write([]byte(`[{"id":999,"file_name":"ES-DE_x64.AppImage","file_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]`))
+			w.Write([]byte(`[{"file_name":"ES-DE_x64_SteamDeck.AppImage","file_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"file_name":"ES-DE_x64.AppImage","file_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]`))
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	defer server.Close()
-	sources := Sources{Client: server.Client(), GitHub: server.URL, GitLab: server.URL}
+	sources := Sources{Client: server.Client(), GitHub: server.URL, GitLab: server.URL, ESDE: server.URL}
 	kyty, err := sources.Latest(t.Context(), Kyty)
 	require.NoError(t, err)
 	require.Equal(t, "https://github.com/linux", kyty.URL)
@@ -42,8 +46,7 @@ func TestOfficialReleaseResolutionSelectsLinuxAndMatchingChecksum(t *testing.T) 
 	require.Equal(t, Release{Version: "v.0.21.0", URL: "https://github.com/shadps4", SHA256: strings.Repeat("d", 64)}, shadps4)
 	esde, err := sources.Latest(t.Context(), EmuDeck)
 	require.NoError(t, err)
-	require.Equal(t, "v4.0.0", esde.Version)
-	require.Equal(t, "https://gitlab.com/files/999/download", esde.URL)
+	require.Equal(t, Release{Version: "v4.0.0", URL: "https://packages.es-de.org/release/4.0.0/ES-DE_x64.AppImage", SHA256: strings.Repeat("b", 64)}, esde)
 }
 
 func TestIncompleteReleaseIsNotStaged(t *testing.T) {
