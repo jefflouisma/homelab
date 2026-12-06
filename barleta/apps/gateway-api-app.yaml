@@ -12,9 +12,21 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/kubernetes-sigs/gateway-api
-    targetRevision: v1.2.1
-    path: config/crd/standard
+    # Envoy Gateway 1.10.0 is tested against this bundled Gateway API 1.6.1
+    # schema set. Keep controller-specific and experimental route CRDs on the
+    # same release boundary before the controller is upgraded.
+    repoURL: oci://docker.io/envoyproxy/gateway-crds-helm
+    chart: gateway-crds-helm
+    targetRevision: v1.10.0
+    helm:
+      releaseName: envoy-gateway-crds
+      valuesObject:
+        crds:
+          gatewayAPI:
+            enabled: true
+            channel: experimental
+          envoyGateway:
+            enabled: true
   destination:
     server: https://kubernetes.default.svc
     namespace: default
