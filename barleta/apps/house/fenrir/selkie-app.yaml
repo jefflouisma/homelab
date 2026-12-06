@@ -21,7 +21,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: selkie
-          image: ghcr.io/jefflouisma/selkie-runtime:source-a8ad2c1-nvidia
+          image: ghcr.io/jefflouisma/selkie-runtime@sha256:592560012cbf2d4a2ef87d046baa682d37c30d42e023d64d2b8cf16c11c3c8ec
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/selkie-session", "--hold"]
           env:
