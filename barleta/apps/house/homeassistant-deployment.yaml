@@ -36,7 +36,8 @@ metadata:
   name: homeassistant
   namespace: house
 spec:
-  replicas: 1
+  # Kept stopped while the 2026.2.2 configuration/database is backed up.
+  replicas: 0
   strategy:
     type: Recreate
   selector:
@@ -49,7 +50,8 @@ spec:
     spec:
       initContainers:
         - name: configure-proxy
-          image: ghcr.io/home-assistant/home-assistant:stable
+          # Home Assistant 2026.12.0 (linux/amd64 platform digest).
+          image: ghcr.io/home-assistant/home-assistant@sha256:6bdeff76dcd53d628418b33bc58864c21cf908bedafdec045de0e9802fd431d1
           command:
             - python3
             - -c
@@ -68,7 +70,8 @@ spec:
               readOnly: true
       containers:
         - name: homeassistant
-          image: ghcr.io/home-assistant/home-assistant:stable
+          # Home Assistant 2026.12.0 (linux/amd64 platform digest).
+          image: ghcr.io/home-assistant/home-assistant@sha256:6bdeff76dcd53d628418b33bc58864c21cf908bedafdec045de0e9802fd431d1
           ports:
             - containerPort: 8123
           env:
