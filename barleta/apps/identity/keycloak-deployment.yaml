@@ -21,7 +21,7 @@ metadata:
     app: keycloak
 spec:
   serviceName: keycloak
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: keycloak
@@ -32,21 +32,20 @@ spec:
     spec:
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:25.0.6
+          # Keycloak 26.8.2 (linux/amd64 platform digest).
+          image: quay.io/keycloak/keycloak@sha256:75b5c435a83b530caba5923922f93d47b2e3f8b4ad9e79200581122996653e55
           args:
             - start
             - --hostname-strict=false
             - --http-enabled=true
             - --proxy-headers=xforwarded
-            - --spi-cookie-default-secure=false
-            - --spi-cookie-default-same-site-attribute=lax
           env:
-            - name: KEYCLOAK_ADMIN
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
               valueFrom:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KEYCLOAK_ADMIN
-            - name: KEYCLOAK_ADMIN_PASSWORD
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: keycloak-secret
