@@ -4,7 +4,16 @@
 
 `barleta/bootstrap/argocd-root.yaml` is the single root Application. Its source is the explicit Kustomization in `barleta/apps/`. It does not render itself or another root application. Analytics has its own explicit Kustomization; its Helm applications are declared alongside the other child applications.
 
-Argo CD itself is an existing cluster prerequisite. Traefik is the k3s-managed installation in `kube-system`; do not install a second Traefik Helm release. MetalLB owns LoadBalancer addresses from `192.168.1.220-230`. k3s ServiceLB must remain disabled.
+Argo CD itself is an existing cluster prerequisite. The non-HA installation is pinned to Argo CD `v3.6.4` at upstream commit `79451a971995f2e3d61cb6dd222755f78c172afd`. Before upgrading it, create and verify an encrypted `argocd admin export -n argocd` backup with the currently running image. Review every intervening minor-version migration guide, then apply the complete pinned upstream manifest with server-side apply:
+
+```sh
+kubectl apply -n argocd --server-side --force-conflicts \
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/79451a971995f2e3d61cb6dd222755f78c172afd/manifests/install.yaml
+```
+
+Verify every Argo workload, force a fresh render of every Application, and require both `Synced` and `Healthy` with no conditions. Preserve the existing `argocd-cm` admin capabilities, the `argocd-server` NodePorts, and the Argo Traefik route when applying a new upstream manifest.
+
+Traefik is the k3s-managed installation in `kube-system`; do not install a second Traefik Helm release. MetalLB owns LoadBalancer addresses from `192.168.1.220-230`. k3s ServiceLB must remain disabled.
 
 The host configuration is recorded in `barleta/bootstrap/k3s-config.yaml`. The only active network interface is `enx4cea416e3264`; preserve its `node-ip`, `advertise-address`, and `flannel-iface` settings when changing k3s configuration. Apply a reviewed host configuration to `/etc/rancher/k3s/config.yaml` and restart k3s during maintenance. Do not run an old Harvester or NixOS installer against this host.
 
