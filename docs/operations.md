@@ -35,7 +35,7 @@ kubectl get pvc -A
 kubectl get svc -A --field-selector spec.type=LoadBalancer
 ```
 
-Application sync health does not replace an HTTP or game test. Argo and Keycloak use HTTPS ingress; an HTTP request to their TLS-only route may return 404. Other declared house and analytics routes use HTTP.
+Application sync health does not replace an HTTP or game test. Argo and Keycloak use HTTPS ingress; an HTTP request to their TLS-only route may return 404. Other declared house and observability routes use HTTP.
 
 | Endpoint | Expected behavior |
 | --- | --- |

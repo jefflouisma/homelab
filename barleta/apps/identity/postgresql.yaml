@@ -42,16 +42,6 @@ spec:
             host    midpoint        midpoint        192.168.0.0/16          scram-sha-256
             host    keycloak        keycloak        10.0.0.0/8              scram-sha-256
             host    keycloak        keycloak        192.168.0.0/16          scram-sha-256
-            host    airflow         airflow         10.0.0.0/8              scram-sha-256
-            host    airflow         airflow         192.168.0.0/16          scram-sha-256
-            host    superset        superset        10.0.0.0/8              scram-sha-256
-            host    superset        superset        192.168.0.0/16          scram-sha-256
-            host    metabase        metabase        10.0.0.0/8              scram-sha-256
-            host    metabase        metabase        192.168.0.0/16          scram-sha-256
-            host    datahub         datahub         10.0.0.0/8              scram-sha-256
-            host    datahub         datahub         192.168.0.0/16          scram-sha-256
-            host    all             analytics       10.0.0.0/8              scram-sha-256
-            host    all             analytics       192.168.0.0/16          scram-sha-256
             host    all             postgres        10.0.0.0/8              scram-sha-256
             host    all             postgres        192.168.0.0/16          scram-sha-256
             # LDAP for human users via FreeIPA
