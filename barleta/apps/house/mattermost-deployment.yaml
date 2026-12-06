@@ -1,4 +1,4 @@
-# Mattermost Team Edition 11.4.0
+# Mattermost Team Edition 11.7.16 ESR
 # Open-source team messaging with bundled PostgreSQL
 ---
 apiVersion: v1
@@ -35,7 +35,7 @@ metadata:
   labels:
     app: mattermost
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: mattermost
@@ -49,7 +49,8 @@ spec:
         # Container 1: PostgreSQL 16 (Database)
         # -----------------------------------
         - name: postgres
-          image: postgres:16-alpine
+          # PostgreSQL 16.16 (linux/amd64 platform digest).
+          image: postgres@sha256:9d9e487c1bd6413c52ccb3c02f46c8e37fa1e1d1a32a84519eb4e68d0ad1da30
           ports:
             - containerPort: 5432
               name: postgres
@@ -97,7 +98,8 @@ spec:
         # Container 2: Mattermost Team Edition
         # -----------------------------------
         - name: mattermost
-          image: mattermost/mattermost-team-edition:11.4.0
+          # Mattermost Team Edition 11.7.16 ESR (linux/amd64 platform digest).
+          image: mattermost/mattermost-team-edition@sha256:c046b6f93778c0a097ac114f4b799d62eb0a9944c21e9669bdeafc6d3db82cad
           ports:
             - containerPort: 8065
               name: http
