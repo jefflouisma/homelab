@@ -51,7 +51,7 @@ spec:
   source:
     repoURL: oci://docker.io/envoyproxy/gateway-helm
     chart: gateway-helm
-    targetRevision: v1.2.6
+    targetRevision: v1.10.0
     helm:
       releaseName: envoy-gateway
       skipCrds: true
