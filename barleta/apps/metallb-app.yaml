@@ -13,9 +13,17 @@ spec:
   source:
     repoURL: https://metallb.github.io/metallb
     chart: metallb
-    targetRevision: 0.14.9
+    targetRevision: 0.16.2
     helm:
       releaseName: metallb
+      valuesObject:
+        # This cluster is L2-only. Retain the already deployed FRR backend
+        # rather than introducing the new FRR-K8s dependency in this upgrade.
+        frrk8s:
+          enabled: false
+        speaker:
+          frr:
+            enabled: true
   ignoreDifferences:
     - group: apiextensions.k8s.io
       kind: CustomResourceDefinition
