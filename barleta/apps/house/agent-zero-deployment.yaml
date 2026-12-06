@@ -18,8 +18,7 @@ metadata:
   name: agent-zero
   namespace: house
 spec:
-  # Kept stopped while the v2.15 user data is backed up.
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app: agent-zero
