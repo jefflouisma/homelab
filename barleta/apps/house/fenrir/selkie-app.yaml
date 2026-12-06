@@ -17,6 +17,8 @@ spec:
   template:
     spec:
       automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-selkie-pull
       securityContext:
         supplementalGroups: [996]
       containers:
