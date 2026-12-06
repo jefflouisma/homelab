@@ -50,7 +50,8 @@ spec:
       # Init container extracts NVIDIA libraries from CUDA image
       initContainers:
         - name: nvidia-libs-init
-          image: nvidia/cuda:12.6.0-runtime-ubuntu22.04
+          # NVIDIA CUDA 12.6 runtime for linux/amd64.
+          image: nvidia/cuda@sha256:7b3f5eef46c4bd46c79301169520d1f6b428232678d209b2b871f4e1c39885f6
           command:
             - sh
             - -c
@@ -61,11 +62,13 @@ spec:
               cp -v /usr/local/cuda/lib64/libcudart.so* /nvidia-libs/ 2>/dev/null || true
               cp -v /usr/local/cuda/lib64/libcublas.so* /nvidia-libs/ 2>/dev/null || true
               cp -v /usr/local/cuda/lib64/libcufft.so* /nvidia-libs/ 2>/dev/null || true
-              # Copy NVIDIA driver libraries
-              cp -v /usr/lib/x86_64-linux-gnu/libnvidia*.so* /nvidia-libs/ 2>/dev/null || true
-              cp -v /usr/lib/x86_64-linux-gnu/libcuda*.so* /nvidia-libs/ 2>/dev/null || true
-              cp -v /usr/lib/x86_64-linux-gnu/libnvcuvid*.so* /nvidia-libs/ 2>/dev/null || true
-              cp -v /usr/lib/x86_64-linux-gnu/libnvoptix*.so* /nvidia-libs/ 2>/dev/null || true
+              # Copy the kernel-matched NVIDIA driver userspace libraries from the node.
+              # The CUDA runtime image only contains toolkit libraries; it does not
+              # contain libcuda/libnvcuvid/libnvidia-encode without the NVIDIA runtime.
+              cp -vL /host-driver-libs/libnvidia*.so* /nvidia-libs/ 2>/dev/null || true
+              cp -vL /host-driver-libs/libcuda*.so* /nvidia-libs/ 2>/dev/null || true
+              cp -vL /host-driver-libs/libnvcuvid*.so* /nvidia-libs/ 2>/dev/null || true
+              cp -vL /host-driver-libs/libnvoptix*.so* /nvidia-libs/ 2>/dev/null || true
               # List what we extracted
               echo "=== Libraries extracted ==="
               ls -la /nvidia-libs/
@@ -73,6 +76,9 @@ spec:
           volumeMounts:
             - name: nvidia-libs
               mountPath: /nvidia-libs
+            - name: nvidia-driver-libs
+              mountPath: /host-driver-libs
+              readOnly: true
       containers:
         - name: jellyfin
           # Jellyfin 12.4.0 (linux/amd64 platform digest).
@@ -148,6 +154,10 @@ spec:
         # Shared volume for NVIDIA libraries
         - name: nvidia-libs
           emptyDir: {}
+        - name: nvidia-driver-libs
+          hostPath:
+            path: /usr/lib/x86_64-linux-gnu
+            type: Directory
         # Mount entire /dev for GPU access
         - name: dev
           hostPath:
