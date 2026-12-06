@@ -42,7 +42,8 @@ spec:
     spec:
       containers:
         - name: cloudflared
-          image: cloudflare/cloudflared:latest
+          # cloudflared 2026.12.0 (linux/amd64 platform digest).
+          image: cloudflare/cloudflared@sha256:a6be94f4f1c8099e26560097c16155037e23764ac60c1bfb1274a1bf3a01a096
           args:
             - tunnel
             - --no-autoupdate
