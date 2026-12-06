@@ -65,7 +65,7 @@ spec:
       volumes:
         - name: game
           hostPath:
-            path: /home/jeff/game-recompile/title
+            path: /home/jeff/selkie/title
             type: Directory
         - name: home
           hostPath:
@@ -73,5 +73,5 @@ spec:
             type: Directory
         - name: nvidia-sdk
           hostPath:
-            path: /home/jeff/game-recompile/home/nvidia-sdk
+            path: /home/jeff/selkie/nvidia-sdk
             type: Directory

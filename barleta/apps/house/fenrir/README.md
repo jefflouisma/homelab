@@ -12,6 +12,7 @@ Fenrir is a Kubernetes-native adaptation of [Wolf (games-on-whales)](https://gam
 | `wolf-operator.yaml` | Fenrir operator and session image configuration |
 | `moonlight-proxy.yaml` | Entry point for Moonlight clients |
 | `emudeck-app.yaml` | ES-DE, standalone emulators, and bundled RetroArch cores |
+| `selkie-app.yaml` | Digest-pinned recompiled title runtime with persistent caches |
 | `cove-app.yaml.disabled` | Cove template retained offline; excluded from Argo CD reconciliation |
 | `storage.yaml` | PVCs for games and saves |
 | `packages.yaml` | Independent ES-DE, KytyPS5, PS5Plus, shadPS4, RPCS3, Eden and Eglantine package staging, activation and rollback |
@@ -32,7 +33,7 @@ Fenrir is deployed automatically via ArgoCD when manifests are committed.
    - Open Moonlight on Apple TV
    - Add server by **IP address** (hostname not supported on Apple TV)
    - Open http://192.168.1.221:47989/ on another device and enter the Apple TV's PIN
-   - Select "EmuDeck" for ES-DE; games launch through standalone emulators or its bundled RetroArch cores
+   - Select "EmuDeck" for ES-DE, or "Selkie" for the recompiled title runtime
    - Cove is currently offline and unavailable in Moonlight.
 
 ## ArgoCD Applications
@@ -98,6 +99,12 @@ The `fenrir-bios` PVC supplies system files. Put a PS3 firmware PUP in `ps3/PS3U
 Profiles, configuration, emulator caches, and RPCS3/shadPS4 saves persist on each user's application PVC. EmuDeck's RetroArch cores save to `fenrir-saves/retroarch/saves` and `fenrir-saves/retroarch/states`.
 
 The standalone RetroArch Moonlight application is retired. Existing `<user>-retroarch` profile PVCs and shared save files are retained; retirement does not delete or automatically migrate game progress. Preserve those volumes when cleaning up application resources.
+
+The legacy Game_Recompile Moonlight application is also retired. Selkie owns
+its host-side title link, NVIDIA runtime bundle, Proton prefix, caches and
+logs under `/home/jeff/selkie`; the old `/home/jeff/game-recompile` data is
+not part of the active deployment and remains available for deliberate
+cleanup.
 
 ## EmuDeck and emulator updates
 
