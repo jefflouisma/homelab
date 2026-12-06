@@ -37,7 +37,7 @@ metadata:
     app: jellyfin
     gpu: nvidia
 spec:
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app: jellyfin
