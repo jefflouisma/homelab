@@ -51,7 +51,7 @@ spec:
     spec:
       containers:
         - name: grafana
-          image: grafana/grafana:10.2.0
+          image: grafana/grafana:13.3.2
           ports:
             - containerPort: 3000
           env:
