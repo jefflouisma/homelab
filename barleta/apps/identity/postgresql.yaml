@@ -12,9 +12,16 @@ spec:
   source:
     repoURL: https://charts.bitnami.com/bitnami
     chart: postgresql
-    targetRevision: "*"
+    targetRevision: "18.12.32"
     helm:
       valuesObject:
+        image:
+          registry: registry-1.docker.io
+          repository: bitnami/postgresql
+          tag: latest
+          # PostgreSQL 18.7; the digest is authoritative because Bitnami no longer
+          # publishes ordinary version tags for this secure image.
+          digest: sha256:48d22550efe0811ebb3148d60d42faa2735a6d8db5caa2949620d71d9abc6e90
         global:
           postgresql:
             auth:
