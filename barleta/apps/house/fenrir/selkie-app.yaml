@@ -21,7 +21,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: selkie
-          image: ghcr.io/jefflouisma/selkie-runtime:source-a8ad2c1
+          image: ghcr.io/jefflouisma/selkie-runtime:source-a8ad2c1-nvidia
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/selkie-session", "--hold"]
           env:
@@ -50,6 +50,10 @@ spec:
               recursiveReadOnly: Enabled
             - name: home
               mountPath: /home/selkie
+            - name: nvidia-sdk
+              mountPath: /opt/selkie/nvidia-sdk
+              readOnly: true
+              recursiveReadOnly: Enabled
       volumes:
         - name: game
           hostPath:
@@ -58,4 +62,8 @@ spec:
         - name: home
           hostPath:
             path: /home/jeff/selkie/home
+            type: Directory
+        - name: nvidia-sdk
+          hostPath:
+            path: /home/jeff/game-recompile/home/nvidia-sdk
             type: Directory
