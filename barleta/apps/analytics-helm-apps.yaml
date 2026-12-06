@@ -3,6 +3,8 @@ kind: Application
 metadata:
   name: airflow
   namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   destination:
     namespace: analytics
@@ -93,6 +95,8 @@ kind: Application
 metadata:
   name: datahub
   namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   destination:
     namespace: analytics
@@ -139,6 +143,8 @@ kind: Application
 metadata:
   name: datahub-prerequisites
   namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   destination:
     namespace: analytics
