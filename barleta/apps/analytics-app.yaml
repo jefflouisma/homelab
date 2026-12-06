@@ -1,5 +1,6 @@
-# Analytics ArgoCD Application
-# Deploys Grafana and Loki for observability
+# Observability Argo CD Application
+# The existing Application name and source path are retained to preserve stable
+# ownership of Grafana, Loki, Alloy, and the Loki persistent volume.
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application

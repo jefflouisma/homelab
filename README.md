@@ -10,14 +10,14 @@ Barleta runs on **Ubuntu 24.04 and a single-node k3s cluster** on `g913` (`192.1
 | `barleta/apps/kustomization.yaml` | Explicit list of root resources and child applications |
 | `barleta/apps/house/` | Fenrir, media, home automation, and GPU device initialization |
 | `barleta/apps/identity/` | PostgreSQL, Keycloak, and ingress definitions |
-| `barleta/apps/analytics/` | Analytics services and the tested UCI ingestion image |
+| `barleta/apps/analytics/` | Grafana, Loki, Alloy, and provisioned dashboards; the legacy path is retained for stable Argo ownership |
 | `fenrir/cmd/`, `fenrir/pkg/` | Go operator, Moonlight proxy, and Wolf sidecar |
 | `fenrir/images/wolf/` | Wolf source and its compatible, pinned image build |
 | `moonlight-mcp/` | Protocol diagnostics and acknowledged native input adapter |
 | `scripts/native-moonlight/` | Real Moonlight client and SDL controller test helper |
 | `.github/workflows/` | Project validation and image publication |
 
-See [operations](docs/operations.md), [house services](barleta/house.md), [analytics](barleta/analytics.md), and [Fenrir deployment](barleta/apps/house/fenrir/README.md).
+See [operations](docs/operations.md), [house services](barleta/house.md), [observability](barleta/observability.md), and [Fenrir deployment](barleta/apps/house/fenrir/README.md).
 
 ## Apple TV
 
@@ -36,11 +36,11 @@ make test
 make build
 ```
 
-Go, Rust, kubectl, Python 3.11+, and PyYAML are required for the complete local checks. The loader's PostgreSQL integration test is described in the [analytics guide](barleta/analytics.md). Native controller testing requires an Apple Silicon Mac with Moonlight and Command Line Tools; follow its [test guide](scripts/native-moonlight/README.md).
+Go, Rust, kubectl, Python 3.11+, and PyYAML are required for the complete local checks. Native controller testing requires an Apple Silicon Mac with Moonlight and Command Line Tools; follow its [test guide](scripts/native-moonlight/README.md).
 
 ## Releases
 
-GitHub Actions builds images and commits source SHA tags into the manifests for Go components, EmuDeck and the UCI loader. Argo CD deploys those manifest changes. Go components, Wolf, EmuDeck and the UCI loader require the reusable project checks before publication. Publication retries reapply their own tag updates to the current `main` and fail if all pushes fail.
+GitHub Actions builds images and commits source SHA tags into the manifests for Go components and EmuDeck. Argo CD deploys those manifest changes. Go components, Wolf, and EmuDeck require the reusable project checks before publication. Publication retries reapply their own tag updates to the current `main` and fail if all pushes fail.
 
 Wolf builds publish candidate images without changing the deployed pin. Promote a candidate by changing `WOLF_IMAGE` to its tested tag and digest only after the real emulator checks in the operations guide pass. The deployed Wolf digest preserves the working PS3 controller path.
 

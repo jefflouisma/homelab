@@ -8,8 +8,7 @@ The single root application is `../bootstrap/argocd-root.yaml`. This directory's
 | --- | --- |
 | `house/` | Fenrir, media, Home Assistant, and active GPU device initialization |
 | `identity/` | PostgreSQL/Keycloak and ingress resources |
-| `analytics/` | Explicit Kustomization for analytics services and manual ingestion CronJobs |
-| `analytics-helm-apps.yaml` | Airflow and DataHub Helm Applications, including their existing settings |
+| `analytics/` | Observability stack: Grafana, Loki, Alloy, and provisioned dashboards (legacy path retained for stable Argo ownership) |
 | `platform/` | cert-manager, issuers, and MetalLB pool configuration |
 
 Traefik belongs to the k3s packaged installation. Gateway API CRDs belong to `gateway-api-crds`; Envoy's Helm source skips duplicate CRD installation. Server-side apply handles large CRD schemas. Narrow Argo differences for PVC template type fields and the injected MetalLB CA bundle are declared in their application definitions.
