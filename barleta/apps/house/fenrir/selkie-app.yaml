@@ -21,7 +21,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: selkie
-          image: ghcr.io/jefflouisma/selkie-runtime:source-a8ad2c1-nvidia
+          image: ghcr.io/jefflouisma/selkie-runtime:source-de8a799-nvidia-pr595
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/selkie-session", "--hold"]
           env:
@@ -31,6 +31,10 @@ spec:
               value: "8589934592"
             - name: __GL_SHADER_DISK_CACHE_SKIP_CLEANUP
               value: "1"
+            - name: VKD3D_CONFIG
+              value: fault,breadcrumbs
+            - name: VKD3D_DEBUG
+              value: err
           resources:
             requests:
               cpu: "2"
