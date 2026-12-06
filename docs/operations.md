@@ -13,7 +13,9 @@ kubectl apply -n argocd --server-side --force-conflicts \
 
 Verify every Argo workload, force a fresh render of every Application, and require both `Synced` and `Healthy` with no conditions. Preserve the existing `argocd-cm` admin capabilities, the `argocd-server` NodePorts, and the Argo Traefik route when applying a new upstream manifest.
 
-Traefik is the k3s-managed installation in `kube-system`; do not install a second Traefik Helm release. MetalLB owns LoadBalancer addresses from `192.168.1.220-230`. k3s ServiceLB must remain disabled.
+Traefik is the single k3s Helm release in `kube-system`; do not install a second release. Its reviewed host override is [barleta/bootstrap/traefik-maintained.yaml](../barleta/bootstrap/traefik-maintained.yaml). Install that file at `/var/lib/rancher/k3s/server/manifests/traefik-maintained.yaml` and keep `/var/lib/rancher/k3s/server/manifests/traefik.yaml.skip` present. The marker prevents a K3s restart from replacing the reviewed chart/image pins; every K3s maintenance window must re-evaluate them. Gateway API CRDs remain independently owned by Argo's `gateway-api-crds` application.
+
+MetalLB owns LoadBalancer addresses from `192.168.1.220-230`. k3s ServiceLB must remain disabled.
 
 The host configuration is recorded in `barleta/bootstrap/k3s-config.yaml`. The only active network interface is `enx4cea416e3264`; preserve its `node-ip`, `advertise-address`, and `flannel-iface` settings when changing k3s configuration. Apply a reviewed host configuration to `/etc/rancher/k3s/config.yaml` and restart k3s during maintenance. Do not run an old Harvester or NixOS installer against this host.
 

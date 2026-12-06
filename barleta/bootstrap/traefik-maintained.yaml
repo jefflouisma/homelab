@@ -1,0 +1,52 @@
+# Host-managed replacement for the packaged K3s Traefik charts.
+#
+# Keep /var/lib/rancher/k3s/server/manifests/traefik.yaml.skip present so a
+# K3s upgrade cannot replace these reviewed chart and image pins. Gateway API
+# CRDs remain independently owned by the gateway-api-crds Argo application.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: traefik-crd
+  namespace: kube-system
+spec:
+  chart: https://raw.githubusercontent.com/k3s-io/k3s-charts/9cffc7050643dee09cbad77c19a6cf6b8da8bea1/assets/traefik-crd/traefik-crd-41.6.101+up41.6.1.tgz
+  driver: secret
+  failurePolicy: retry
+  forceConflicts: true
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  chart: https://raw.githubusercontent.com/k3s-io/k3s-charts/9cffc7050643dee09cbad77c19a6cf6b8da8bea1/assets/traefik/traefik-41.6.101+up41.6.1.tgz
+  driver: secret
+  failurePolicy: retry
+  forceConflicts: true
+  set:
+    global.systemDefaultRegistry: ""
+  valuesContent: |-
+    deployment:
+      podAnnotations:
+        prometheus.io/port: "8082"
+        prometheus.io/scrape: "true"
+    providers:
+      kubernetesIngress:
+        publishedService:
+          enabled: true
+    priorityClassName: system-cluster-critical
+    image:
+      repository: traefik
+      tag: v3.7.20
+      digest: sha256:cb035e329ea90292290e0199a062aa9bbc78e427356a63a0f8d31e40b058b3bb
+    versionOverride: v3.7.20
+    tolerations:
+      - key: CriticalAddonsOnly
+        operator: Exists
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+    service:
+      spec:
+        ipFamilyPolicy: PreferDualStack
