@@ -27,6 +27,8 @@ spec:
   replicas: 0
   strategy:
     type: Recreate
+    # Clear the live RollingUpdate defaults during server-side apply.
+    rollingUpdate: null
   selector:
     matchLabels:
       app: prowlarr-stack
