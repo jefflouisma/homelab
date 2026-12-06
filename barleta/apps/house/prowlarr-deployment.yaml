@@ -23,8 +23,7 @@ metadata:
   labels:
     app: prowlarr-stack
 spec:
-  # Kept stopped while the 2.7.0 configuration/database is backed up.
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
     # Clear the live RollingUpdate defaults during server-side apply.
