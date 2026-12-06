@@ -18,7 +18,8 @@ metadata:
   name: agent-zero
   namespace: house
 spec:
-  replicas: 1
+  # Kept stopped while the v2.15 user data is backed up.
+  replicas: 0
   selector:
     matchLabels:
       app: agent-zero
@@ -29,8 +30,9 @@ spec:
     spec:
       containers:
         - name: agent-zero
-          image: agent0ai/agent-zero:latest
-          imagePullPolicy: Always
+          # Agent Zero v2.16 (linux/amd64 platform digest).
+          image: agent0ai/agent-zero@sha256:28a9a19e3168d44d53c78fb1a6c7cf086c9e7d6d621d906660d5ec1170d065c1
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
           volumeMounts:
