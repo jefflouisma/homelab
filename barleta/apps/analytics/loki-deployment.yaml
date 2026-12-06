@@ -1,4 +1,4 @@
-# Loki Log Aggregation for Analytics Stack
+# Loki log aggregation for the observability stack
 # Monolithic mode with filesystem storage and 7-day retention
 ---
 apiVersion: v1
@@ -99,7 +99,7 @@ spec:
         runAsUser: 10001
       containers:
         - name: loki
-          image: grafana/loki:3.0.0
+          image: grafana/loki:3.7.11
           args:
             - -config.file=/etc/loki/loki.yaml
             - -target=all
