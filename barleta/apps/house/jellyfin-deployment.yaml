@@ -37,7 +37,7 @@ metadata:
     app: jellyfin
     gpu: nvidia
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: jellyfin
@@ -75,7 +75,8 @@ spec:
               mountPath: /nvidia-libs
       containers:
         - name: jellyfin
-          image: jellyfin/jellyfin:10.11.5
+          # Jellyfin 12.4.0 (linux/amd64 platform digest).
+          image: jellyfin/jellyfin@sha256:7da5184caa38c553f219f6772476540081f392a68049e2b68c923f6daf877f8e
           ports:
             - containerPort: 8096
               name: http
