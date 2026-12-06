@@ -23,7 +23,10 @@ metadata:
   labels:
     app: prowlarr-stack
 spec:
-  replicas: 1
+  # Kept stopped while the 2.7.0 configuration/database is backed up.
+  replicas: 0
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: prowlarr-stack
@@ -37,7 +40,8 @@ spec:
         # Container 1: Prowlarr (Indexer Manager)
         # -----------------------------------
         - name: prowlarr
-          image: lscr.io/linuxserver/prowlarr:latest
+          # Prowlarr 3.1.0.5799-ls171 (linux/amd64 platform digest).
+          image: lscr.io/linuxserver/prowlarr@sha256:d79a4a6172a81ea74ddbca6d2fb9206511a3824d44b22d411b802df2570d1181
           ports:
             - containerPort: 9696
               name: http
@@ -77,7 +81,8 @@ spec:
         # Container 2: FlareSolverr (Cloudflare Bypass)
         # -----------------------------------
         - name: flaresolverr
-          image: ghcr.io/flaresolverr/flaresolverr:latest
+          # FlareSolverr 3.5.2 (linux/amd64 platform digest).
+          image: ghcr.io/flaresolverr/flaresolverr@sha256:4ad0ed7de64622f9823594bf7bc237149158fca881f875aafbdd8456f6467134
           ports:
             - containerPort: 8191
               name: solver
