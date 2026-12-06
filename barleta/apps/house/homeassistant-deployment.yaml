@@ -36,8 +36,7 @@ metadata:
   name: homeassistant
   namespace: house
 spec:
-  # Kept stopped while the 2026.2.2 configuration/database is backed up.
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
   selector:
