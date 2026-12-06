@@ -1,0 +1,18 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    sealedsecrets.bitnami.com/namespace-wide: "true"
+  name: selkie-ghcr-pull
+  namespace: house
+spec:
+  encryptedData:
+    .dockerconfigjson: AgBUljfJSkwEkRqya5wjf0N3cqGmsn2eknZaqA8aDrOGyZ5kAdyVJkVECVooQ0joj/m0hxqSrEAwweMKnebLJNzSfGkumXMYXqGOOXrXACnBXIR+TDlfMdHiTdrIKxqjx7CizE0IzmXdp7LTlwVJGMWCQ9glAJMTWo+jthPJTf/MVrwLs6y/CwrRzNKMZn5AkvtmiF5z68o9y7XHV9K8jKQc/vXdb06e/P1ykB4GYPTCDjQmWmfC/XirrOyaWR2h7CFhxHR0/jD883WsCCV/7j5nPflz/peQc6jc/18aPdou+Ak5CfZtwNdMiDa17bvHGtgeOEKYxn0Gx1p9xdYjYP/ANfVGGDEg4WaeVp8HlnNbgvIkHOrT8hWBOvkmzRK3UvK7oaiavkU/9jnaebaW8+bEBcBCok3V84f2JcnCXonHwpdaSHTURgspIrngtxIKoQoTc5COts+Yt5VC87qFQKjQ6xYgXCxNvI186cLYOwTvnFIOoj94TLaqenBku5xrH2aO/dr4ZABQNlgcZJsy6hIoZMEmMQvq6+hD6mCqgUhs9ESoZHCagurYoFOF6Upeos0kd3hE7l0o3poxjsfu6wsYWemnOkEzSHcUETixE7IZx0ECR2dBPn18s1+nwW0SEYDW6vAD0nsV58mOwqrcDb1o69sE2TnfjKT7pBmigbmIqYpGS315DMalw4iN5derL4f+49Rj8FPA0oQjrst1knI7piZHcFsQ3DTX3HKU8MxfwCSkLXoTSWJL1b3uvuoixiRx6COL8WODQCXKHItswAK5qCWIHczv63oNHdkBnMIUEx0GQrDw8Ha3d8reXeC5TVhkcRXZxhRjsZu2XLxPt7rnggDRawsgVcMBFNQ4ZbR5p/GdSuGRJmOmVLykIYvmmZA0iDIaNb6OKfLIXeYTgxtWYHvajG3yi9Lb3vsXBkOBwXdLB9vOjeIB
+  template:
+    metadata:
+      annotations:
+        sealedsecrets.bitnami.com/namespace-wide: "true"
+      name: selkie-ghcr-pull
+      namespace: house
+    type: kubernetes.io/dockerconfigjson
