@@ -1,0 +1,61 @@
+apiVersion: direwolf.games-on-whales.github.io/v1alpha1
+kind: App
+metadata:
+  name: selkie
+  namespace: house
+spec:
+  id: 13
+  title: Selkie
+  isHDRSupported: false
+  appAssetWebP: UklGRlAAAABXRUJQVlA4IEQAAADwAQCdASoBAAEAAkA4JZQCdAEO/hOMAAD+9f/e/fn3/vf+7/3v/e/94AAAAAAA
+  wolfConfig:
+    startVirtualCompositor: true
+    startAudioServer: true
+    runner:
+      type: process
+      runCommand: sleep infinity
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        supplementalGroups: [996]
+      containers:
+        - name: selkie
+          image: ghcr.io/jefflouisma/selkie-runtime:source-a8ad2c1
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/selkie-session", "--hold"]
+          env:
+            - name: WINEDLLOVERRIDES
+              value: winemenubuilder.exe=d;d3dcompiler_47=n,b
+            - name: __GL_SHADER_DISK_CACHE_SIZE
+              value: "8589934592"
+            - name: __GL_SHADER_DISK_CACHE_SKIP_CLEANUP
+              value: "1"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 4Gi
+            limits:
+              cpu: "16"
+              memory: 32Gi
+          securityContext:
+            privileged: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          volumeMounts:
+            - name: game
+              mountPath: /game
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: home
+              mountPath: /home/selkie
+      volumes:
+        - name: game
+          hostPath:
+            path: /home/jeff/game-recompile/title
+            type: Directory
+        - name: home
+          hostPath:
+            path: /home/jeff/selkie/home
+            type: Directory
