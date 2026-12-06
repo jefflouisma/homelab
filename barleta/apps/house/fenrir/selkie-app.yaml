@@ -23,7 +23,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: selkie
-          image: ghcr.io/jefflouisma/selkie-runtime:source-15919bf
+          image: ghcr.io/jefflouisma/selkie-runtime:source-2ec60af
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/selkie-session", "--hold"]
           env:
@@ -37,6 +37,8 @@ spec:
               value: fault,breadcrumbs
             - name: VKD3D_DEBUG
               value: err
+            - name: LARP_PIPELINE_WAIT_MS
+              value: "8"
           resources:
             requests:
               cpu: "2"
