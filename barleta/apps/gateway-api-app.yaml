@@ -55,6 +55,11 @@ spec:
     helm:
       releaseName: envoy-gateway
       skipCrds: true
+      valuesObject:
+        # The gateway-api-crds Application owns CRDs and their safe-upgrade
+        # admission policies so these resources never have two Argo owners.
+        crds:
+          enabled: false
   destination:
     server: https://kubernetes.default.svc
     namespace: envoy-gateway-system
