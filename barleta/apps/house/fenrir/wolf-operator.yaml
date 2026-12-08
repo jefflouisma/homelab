@@ -92,10 +92,10 @@ spec:
       containers:
         - name: operator
           # Operator with /run/udev mount for SDL2 joystick hotplug detection
-          image: ghcr.io/jefflouisma/fenrir-operator:20aa5e4
+          image: ghcr.io/jefflouisma/fenrir-operator:7559eda
           imagePullPolicy: Always
           args:
-            - --wolf-agent-image=ghcr.io/jefflouisma/fenrir-wolf-agent:20aa5e4
+            - --wolf-agent-image=ghcr.io/jefflouisma/fenrir-wolf-agent:7559eda
           env:
             - name: NAMESPACE
               valueFrom:
