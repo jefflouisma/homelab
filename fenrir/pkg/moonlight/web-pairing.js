@@ -4,7 +4,7 @@ const status = document.querySelector("#refresh-status");
 let refreshing = false;
 
 async function refreshRequests() {
-    if (document.hidden || refreshing) return;
+    if (refreshing) return;
     refreshing = true;
 
     try {
@@ -50,5 +50,5 @@ async function refreshRequests() {
 refresh.hidden = false;
 refresh.addEventListener("click", refreshRequests);
 document.addEventListener("visibilitychange", refreshRequests);
-setInterval(refreshRequests, 5000);
+setInterval(refreshRequests, 2000);
 void refreshRequests();

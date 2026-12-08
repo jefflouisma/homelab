@@ -67,28 +67,33 @@ func awaitPairing(t *testing.T, done <-chan *httptest.ResponseRecorder) PairingR
 	}
 }
 
-func TestPairingCancelRemovesPendingPIN(t *testing.T) {
+func TestPairingClientCancelKeepsPendingPINUsable(t *testing.T) {
 	server, path := pairingFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := startPairing(server, ctx, path)
 	secret := awaitSecret(t, server.manager, "")
-	t.Cleanup(func() { server.manager.PostPin(secret, "1234") })
 
 	cancel()
 
-	require.Zero(t, awaitPairing(t, done).Paired)
+	require.Eventually(t, func() bool {
+		secrets := server.manager.GetPendingSecrets()
+		return len(secrets) == 1 && secrets[0] == secret
+	}, time.Second, time.Millisecond)
+	require.NoError(t, server.manager.PostPin(secret, "1234"))
+	require.Equal(t, 1, awaitPairing(t, done).Paired)
 	require.Empty(t, server.manager.GetPendingSecrets())
-	require.Error(t, server.manager.PostPin(secret, "1234"))
 }
 
-func TestPairingDeadlineStopsWaiting(t *testing.T) {
-	server, path := pairingFixture(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-	done := startPairing(server, ctx, path)
+func TestPairingPINWindowIsAtLeastThirtySeconds(t *testing.T) {
+	server, _ := pairingFixture(t)
+	require.GreaterOrEqual(t, server.manager.pinTimeout, 30*time.Second)
+}
 
-	<-ctx.Done()
+func TestPairingPINWindowExpires(t *testing.T) {
+	server, path := pairingFixture(t)
+	server.manager.pinTimeout = 20 * time.Millisecond
+	done := startPairing(server, context.Background(), path)
 
 	require.Zero(t, awaitPairing(t, done).Paired)
 	require.Empty(t, server.manager.GetPendingSecrets())

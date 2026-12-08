@@ -23,7 +23,7 @@ class LaunchPathTests(unittest.TestCase):
                      if isinstance(document, dict)]
         apps = [document for document in documents if document.get("kind") == "App"]
         # Cove is offline; its manifest is kept disabled so it can be restored with saved profiles.
-        self.assertCountEqual([app["metadata"]["name"] for app in apps], ["emudeck", "selkie"])
+        self.assertCountEqual([app["metadata"]["name"] for app in apps], ["emudeck", "mw4", "selkie"])
         package_consumers = [
             app["metadata"]["name"] for app in apps
             if any(volume.get("persistentVolumeClaim", {}).get("claimName") == "fenrir-packages"

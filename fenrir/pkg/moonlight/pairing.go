@@ -55,6 +55,8 @@ type pendingPairCacheEntry struct {
 
 var ErrInactivePIN = errors.New("this pairing request has expired or was already used; restart pairing in Moonlight and open the current request on the pairing dashboard")
 
+const defaultPendingPINTimeout = 3 * time.Minute
+
 type pendingPIN struct {
 	secret string
 	pin    chan string
@@ -74,6 +76,7 @@ type PairingManager struct {
 	PendingPins sync.Map
 	pairingMu   sync.Mutex
 	waiting     map[string]*pendingPIN
+	pinTimeout  time.Duration
 
 	// Certificate of the secure serving endpoint used for pairing
 	SecureServerCerificate tls.Certificate
@@ -88,6 +91,7 @@ func NewPairingManager(
 	return &PairingManager{
 		SecureServerCerificate: cert,
 		PairingsClient:         pairingsClient,
+		pinTimeout:             defaultPendingPINTimeout,
 	}
 }
 
@@ -149,7 +153,7 @@ func (m *PairingManager) GetPendingSecrets() []string {
  *
  * At this stage we only have to send back our public certificate (`plaincert`).
  */
-func (m *PairingManager) pairPhase1(ctx context.Context, cacheKey string, salt string, clientCertStr string) PairingResponse {
+func (m *PairingManager) pairPhase1(_ context.Context, cacheKey string, salt string, clientCertStr string) PairingResponse {
 	clientCertData, err := hex.DecodeString(clientCertStr)
 	if err != nil {
 		return failPair(fmt.Sprintf("Failed to decode client cert: %s", err))
@@ -179,7 +183,11 @@ func (m *PairingManager) pairPhase1(ctx context.Context, cacheKey string, salt s
 	}
 	pinSecretHex := hex.EncodeToString(pinSecret)
 
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	// Moonlight implementations can cancel the HTTP request that started
+	// pairing while the user is still reading or entering the PIN. Keep the
+	// out-of-band PIN request alive for its own bounded lifetime instead of
+	// inheriting that transport cancellation.
+	ctx, cancel := context.WithTimeout(context.Background(), m.pinTimeout)
 	defer cancel()
 	request := &pendingPIN{secret: pinSecretHex, pin: make(chan string, 1), ctx: ctx, cancel: cancel}
 	m.pairingMu.Lock()
