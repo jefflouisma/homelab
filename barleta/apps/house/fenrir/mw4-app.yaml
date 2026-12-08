@@ -1,0 +1,60 @@
+apiVersion: direwolf.games-on-whales.github.io/v1alpha1
+kind: App
+metadata:
+  name: mw4
+  namespace: house
+spec:
+  id: 14
+  title: Modern Warfare 4
+  isHDRSupported: false
+  appAssetWebP: UklGRlAAAABXRUJQVlA4IEQAAADwAQCdASoBAAEAAkA4JZQCdAEO/hOMAAD+9f/e/fn3/vf+7/3v/e/94AAAAAAA
+  wolfConfig:
+    startVirtualCompositor: true
+    startAudioServer: true
+    runner:
+      type: process
+      runCommand: sleep infinity
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        supplementalGroups: [996]
+      containers:
+        - name: mw4
+          image: ghcr.io/jefflouisma/mw4-runtime@sha256:4b19fbe241ab3b651297399b7785eef39d2b05041e718563461615af57465dad
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/mw4-session", "--hold"]
+          env:
+            - name: __GL_SHADER_DISK_CACHE_SIZE
+              value: "12000000000"
+            - name: __GL_SHADER_DISK_CACHE_SKIP_CLEANUP
+              value: "1"
+            - name: VKD3D_DEBUG
+              value: err
+          resources:
+            requests:
+              cpu: "2"
+              memory: 4Gi
+            limits:
+              cpu: "16"
+              memory: 32Gi
+          securityContext:
+            privileged: true
+            runAsUser: 0
+            runAsGroup: 0
+          volumeMounts:
+            - name: games
+              mountPath: /game-source
+              subPath: pc/Call of Duty Modern Warfare 4
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: home
+              mountPath: /home/mw4
+      volumes:
+        - name: games
+          persistentVolumeClaim:
+            claimName: fenrir-games
+        - name: home
+          hostPath:
+            path: /home/jeff/mw4/home
+            type: Directory
