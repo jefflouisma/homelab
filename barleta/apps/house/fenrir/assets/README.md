@@ -10,3 +10,13 @@ project's press kit at commit
 gradient canvas so Moonlight's 200x267 artwork slot does not distort the square
 icon. The encoded WebP is quality 92 and has SHA-256
 `c573652b06209f373e50d5f7a6574e829df84b8fd0a7b19a807401bfd359d437`.
+
+`mw4-cover.webp` is the portrait artwork served for Modern Warfare 4 app ID 14.
+The deployed `spec.appAssetWebP` in `../mw4-app.yaml` must be the base64
+encoding of this exact file.
+
+The cover is original artwork generated for this homelab deployment. It uses a
+600x801 portrait composition designed for Moonlight's 200x267 artwork slot,
+with a centered modern infantry silhouette and a rain-lit South Korean city.
+The encoded WebP is quality 92 and has SHA-256
+`beacb6327a171ae3b761c0ba80e77106a4a64b191f44dff3c868b05164381d9a`.
