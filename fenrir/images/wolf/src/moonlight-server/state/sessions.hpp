@@ -14,6 +14,19 @@ namespace state {
 
 using namespace wolf::core;
 
+inline void refresh_stream_secrets(events::StreamSession &session) {
+  std::random_device rd;
+  std::mt19937 generator(rd());
+
+  std::uniform_int_distribution<> chars(33, 126); // ASCII values for printable characters
+  for (auto &c : session.rtp_secret_payload) {
+    c = static_cast<char>(chars(generator));
+  }
+
+  std::uniform_int_distribution<u_int32_t> uints(0, UINT32_MAX);
+  session.enet_secret_payload = uints(generator);
+}
+
 inline std::optional<events::StreamSession> get_session_by_id(const immer::vector<events::StreamSession> &sessions,
                                                               const std::size_t id) {
   auto results =
@@ -83,14 +96,6 @@ inline std::shared_ptr<events::StreamSession> create_stream_session(immer::box<s
   std::random_device rd;
   std::mt19937 generator(rd());
 
-  std::uniform_int_distribution<> chars(33, 126); // ASCII values for printable character
-  std::array<char, 16> rtp_secret_payload;
-  for (auto &c : rtp_secret_payload) {
-    c = static_cast<char>(chars(generator));
-  }
-
-  std::uniform_int_distribution<u_int32_t> uints(0, UINT32_MAX);
-
   std::uniform_int_distribution<> ints(0, 255);
   auto rtsp_fake_ip = fmt::format("{}.{}.{}.{}", ints(generator), ints(generator), ints(generator), ints(generator));
 
@@ -109,8 +114,8 @@ inline std::shared_ptr<events::StreamSession> create_stream_session(immer::box<s
       .aes_iv = aes_iv,
 
       // Moonlight protocol extension to support IP-less connections
-      .rtp_secret_payload = rtp_secret_payload,
-      .enet_secret_payload = uints(generator),
+      .rtp_secret_payload = {},
+      .enet_secret_payload = 0,
       .rtsp_fake_ip = rtsp_fake_ip,
 
       // client info
@@ -119,7 +124,33 @@ inline std::shared_ptr<events::StreamSession> create_stream_session(immer::box<s
       .audio_stream_port = static_cast<unsigned short>(get_port(AUDIO_PING_PORT)),
       .control_stream_port = static_cast<unsigned short>(get_port(CONTROL_PORT))};
 
+  refresh_stream_secrets(session);
   return std::make_shared<events::StreamSession>(session);
+}
+
+/**
+ * Create the stream-side state for a Moonlight resume without firing a new
+ * StreamSession event. This mirrors the native HTTPS resume path: the game
+ * runner, compositor and input devices remain live, while per-connection
+ * encryption and transport secrets are replaced.
+ */
+inline std::shared_ptr<events::StreamSession> resume_stream_session(const events::StreamSession &old_session,
+                                                                    const std::string &aes_key,
+                                                                    const std::string &aes_iv,
+                                                                    const std::string &client_ip) {
+  auto resumed = std::make_shared<events::StreamSession>(old_session);
+  resumed->aes_key = aes_key;
+  resumed->aes_iv = aes_iv;
+  if (!client_ip.empty()) {
+    resumed->ip = client_ip;
+  }
+
+  // These objects are stream-connection state, unlike the compositor and
+  // virtual devices copied above. Native Wolf creates fresh instances here.
+  resumed->audio_sink = std::make_shared<immer::atom<std::shared_ptr<audio::VSink>>>();
+  resumed->controller_lifecycle = std::make_shared<control::ControllerLifecycle>();
+  refresh_stream_secrets(*resumed);
+  return resumed;
 }
 
 inline immer::vector<events::StreamSession> remove_session(const immer::vector<events::StreamSession> &sessions,

@@ -349,6 +349,46 @@ void UnixSocketServer::endpoint_StreamSessionPause(const HTTPRequest &req, std::
   }
 }
 
+void UnixSocketServer::endpoint_StreamSessionResume(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
+  auto resume = rfl::json::read<StreamSessionResumeRequest>(req.body);
+  if (!resume) {
+    logs::log(logs::warning, "[API] Invalid event: {} - {}", req.body, resume.error().what());
+    send_http(socket, 400, rfl::json::write(GenericErrorResponse{.error = resume.error().what()}));
+    return;
+  }
+
+  const auto &request = resume.value();
+  if (request.aes_key.empty() || request.aes_iv.empty()) {
+    send_http(socket, 400, rfl::json::write(GenericErrorResponse{.error = "aes_key and aes_iv are required"}));
+    return;
+  }
+
+  try {
+    auto session_id = std::stoull(request.session_id);
+    auto sessions = state_->app_state->running_sessions->load();
+    auto old_session = state::get_session_by_id(sessions.get(), session_id);
+    if (!old_session) {
+      logs::log(logs::warning, "[API] Invalid session_id: {}", request.session_id);
+      send_http(socket, 404, rfl::json::write(GenericErrorResponse{.error = "Invalid session_id"}));
+      return;
+    }
+
+    // Adapted from Wolf's native HTTPS resume implementation (upstream
+    // a28adc3): rotate connection state but keep the live game runtime,
+    // compositor and input devices. Deliberately do not fire StreamSession,
+    // because that event starts the application runner.
+    auto new_session =
+        state::resume_stream_session(old_session.value(), request.aes_key, request.aes_iv, request.client_ip);
+    state_->app_state->running_sessions->update(
+        [&old_session, new_session](const immer::vector<events::StreamSession> &current) {
+          return state::remove_session(current, old_session.value()).push_back(*new_session);
+        });
+    send_http(socket, 200, rfl::json::write(GenericSuccessResponse{.success = true}));
+  } catch (const std::exception &e) {
+    send_http(socket, 400, rfl::json::write(GenericErrorResponse{.error = e.what()}));
+  }
+}
+
 void UnixSocketServer::endpoint_StreamSessionStop(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
   auto session = rfl::json::read<StreamSessionStopRequest>(req.body);
   if (session) {

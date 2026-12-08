@@ -18,10 +18,30 @@ var requests = map[string]func(context.Context, wolfapi.Client) error{
 		_, err := c.AddSession(ctx, wolfapi.Session{})
 		return err
 	},
+	"resume": func(ctx context.Context, c wolfapi.Client) error {
+		return c.ResumeSession(ctx, "session-1", "new-key", "new-iv", "192.0.2.10")
+	},
 	"stop":     func(ctx context.Context, c wolfapi.Client) error { return c.StopSession(ctx, "session-1") },
 	"sessions": func(ctx context.Context, c wolfapi.Client) error { _, err := c.ListSessions(ctx); return err },
 	"apps":     func(ctx context.Context, c wolfapi.Client) error { _, err := c.ListApps(ctx); return err },
 	"clients":  func(ctx context.Context, c wolfapi.Client) error { _, err := c.ListClients(ctx); return err },
+}
+
+func TestResumeSessionRequest(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, http.MethodPost, r.Method)
+		require.Equal(t, "/api/v1/sessions/resume", r.URL.Path)
+		require.Equal(t, "application/json", r.Header.Get("Content-Type"))
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"session_id":"session-1","aes_key":"new-key","aes_iv":"new-iv","client_ip":"192.0.2.10"}`, string(body))
+		_, err = io.WriteString(w, `{"success":true}`)
+		require.NoError(t, err)
+	}))
+	defer server.Close()
+
+	require.NoError(t, wolfapi.NewClient(server.URL, server.Client()).ResumeSession(
+		context.Background(), "session-1", "new-key", "new-iv", "192.0.2.10"))
 }
 
 func TestRequestsRejectHTTPFailure(t *testing.T) {

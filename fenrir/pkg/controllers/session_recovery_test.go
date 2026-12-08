@@ -111,6 +111,50 @@ func TestActiveStreamRecoversMissingWolfSessionID(t *testing.T) {
 	}
 }
 
+func TestActiveStreamPreservesSessionDuringKeyRotation(t *testing.T) {
+	session := sessionServiceFixture()
+	session.Annotations = map[string]string{"direwolf/client-ip": "192.0.2.10"}
+	session.Spec.Config.AESKey = "new-key"
+	session.Spec.Config.AESIV = "new-iv"
+	session.Status.ServiceName = session.Name + "-rtp"
+	session.Status.WolfSessionID = "wolf-session-42"
+	controller, sessions := recoveryController(t, session)
+	_, err := controller.K8sClient.CoreV1().Services("house").Create(context.Background(), &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{Name: session.Status.ServiceName, Namespace: "house", Annotations: map[string]string{"metallb.io/loadBalancerIPs": "192.168.1.221"}},
+		Spec:       corev1.ServiceSpec{ClusterIP: "127.0.0.1"},
+		Status:     corev1.ServiceStatus{LoadBalancer: corev1.LoadBalancerStatus{Ingress: []corev1.LoadBalancerIngress{{IP: "192.168.1.221"}}}},
+	}, metav1.CreateOptions{})
+	require.NoError(t, err)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var response any
+		switch r.URL.Path {
+		case "/api/v1/sessions":
+			response = map[string]any{"success": true, "sessions": []wolfapi.Session{{ClientID: "wolf-session-42", AESKey: "old-key", AESIV: "old-iv"}}}
+		case "/api/v1/apps":
+			response = map[string]any{"success": true, "apps": []wolfapi.App{{ID: "app-42", Title: "retroarch"}}}
+		default:
+			http.Error(w, "unexpected request", http.StatusBadRequest)
+			return
+		}
+		require.NoError(t, json.NewEncoder(w).Encode(response))
+	}))
+	require.NoError(t, server.Listener.Close())
+	listener, err := net.Listen("tcp", "127.0.0.1:8443")
+	require.NoError(t, err)
+	server.Listener = listener
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	err = controller.reconcileActiveStreams(context.Background(), session)
+
+	require.ErrorContains(t, err, "stream key rotation")
+	_, err = controller.SessionClient.Get(context.Background(), session.Name, metav1.GetOptions{})
+	require.NoError(t, err)
+	for _, action := range sessions.Actions() {
+		require.NotEqual(t, "delete", action.GetVerb())
+	}
+}
+
 func TestReconcileDoesNotExpireEstablishedStreamWithMissingWolfID(t *testing.T) {
 	session := sessionServiceFixture()
 	session.CreationTimestamp = metav1.NewTime(time.Now().Add(-time.Hour))

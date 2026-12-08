@@ -107,6 +107,13 @@ struct StreamSessionPauseRequest {
   std::string session_id;
 };
 
+struct StreamSessionResumeRequest {
+  std::string session_id;
+  std::string aes_key;
+  std::string aes_iv;
+  std::string client_ip;
+};
+
 struct StreamSessionStopRequest {
   std::string session_id;
 };
@@ -209,6 +216,7 @@ private:
   void endpoint_StreamSessionAdd(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_StreamSessionStart(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_StreamSessionPause(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
+  void endpoint_StreamSessionResume(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_StreamSessionStop(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_StreamSessionHandleInput(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
 

@@ -390,6 +390,8 @@ TEST_CASE("Sessions APIs", "[API]") {
   // Test that we can add a session
   auto session = rfl::Reflector<wolf::core::events::StreamSession>::ReflType{
       .client_ip = "127.0.0.1",
+      .aes_key = "old-key",
+      .aes_iv = "old-iv",
       .app_id = "304556286",               // test cfg file
       .client_id = "10594003729173467913", // test cfg file
   };
@@ -403,6 +405,33 @@ TEST_CASE("Sessions APIs", "[API]") {
   auto sessions2 = rfl::json::read<StreamSessionListResponse>(response->second).value();
   REQUIRE(sessions2.success);
   REQUIRE(sessions2.sessions.size() == 1);
+
+  // A Moonlight resume supplies fresh keys. Re-key the stream in place while
+  // preserving the live application, compositor and input device state.
+  auto session_id = std::stoull("10594003729173467913");
+  auto before = state::get_session_by_id(running_sessions->load().get(), session_id).value();
+  auto resume_request = StreamSessionResumeRequest{
+      .session_id = "10594003729173467913",
+      .aes_key = "new-key",
+      .aes_iv = "new-iv",
+      .client_ip = "192.0.2.10",
+  };
+  response =
+      req(curl.get(), HTTPMethod::POST, "http://localhost/api/v1/sessions/resume", rfl::json::write(resume_request));
+  REQUIRE(response);
+  REQUIRE_THAT(response->second, Equals("{\"success\":true}"));
+  auto after = state::get_session_by_id(running_sessions->load().get(), session_id).value();
+  REQUIRE(after.session_id == before.session_id);
+  REQUIRE(after.aes_key == "new-key");
+  REQUIRE(after.aes_iv == "new-iv");
+  REQUIRE(after.ip == "192.0.2.10");
+  REQUIRE(after.rtsp_fake_ip == before.rtsp_fake_ip);
+  REQUIRE(after.app == before.app);
+  REQUIRE(after.wayland_display == before.wayland_display);
+  REQUIRE(after.mouse == before.mouse);
+  REQUIRE(after.keyboard == before.keyboard);
+  REQUIRE(after.joypads == before.joypads);
+  REQUIRE(after.rtp_secret_payload != before.rtp_secret_payload);
 
   // TODO: breaks Github CI
   // // Test that we can send input to a session

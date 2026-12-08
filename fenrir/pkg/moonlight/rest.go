@@ -31,6 +31,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/util/retry"
 	"k8s.io/klog/v2"
 )
 
@@ -596,8 +597,8 @@ func (s *RESTServer) resumeHandler(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			key, iv := r.URL.Query().Get("rikey"), r.URL.Query().Get("rikeyid")
-			if (key != "" && key != config.AESKey) || (iv != "" && iv != config.AESIV) {
-				sendResumeError(w, 409, "this connection needs new stream keys; quit the running app in Moonlight and launch again")
+			if key == "" || iv == "" {
+				sendResumeError(w, 400, "rikey and rikeyid are required")
 				return
 			}
 			client := wolfapi.NewClient(fmt.Sprintf("https://%s.%s.svc:8443", session.Status.ServiceName, session.Namespace), s.wolfHTTPClient)
@@ -607,16 +608,40 @@ func (s *RESTServer) resumeHandler(w http.ResponseWriter, r *http.Request) {
 				sendResumeError(w, 503, "cannot confirm the running stream; try again or quit the app in Moonlight and launch again")
 				return
 			}
-			confirmed := false
+			var liveSession *wolfapi.Session
 			for _, live := range liveSessions {
-				if live.ClientID == session.Status.WolfSessionID && live.AESKey == config.AESKey && live.AESIV == config.AESIV {
-					confirmed = true
+				if live.ClientID == session.Status.WolfSessionID {
+					liveCopy := live
+					liveSession = &liveCopy
 					break
 				}
 			}
-			if !confirmed {
+			if liveSession == nil {
 				sendResumeError(w, 409, "stream has stopped; quit the running app in Moonlight and launch again")
 				return
+			}
+
+			rotated := liveSession.AESKey != key || liveSession.AESIV != iv
+			if rotated {
+				if err := client.ResumeSession(r.Context(), session.Status.WolfSessionID, key, iv, requestClientIP(r)); err != nil {
+					klog.ErrorS(err, "Failed to rotate resume stream keys", "session", session.Name)
+					sendResumeError(w, 503, "cannot prepare the running stream for resume; try again")
+					return
+				}
+			}
+
+			if config.AESKey != key || config.AESIV != iv {
+				if err := s.persistSessionStreamKeys(r.Context(), session, key, iv); err != nil {
+					klog.ErrorS(err, "Failed to persist resume stream keys", "session", session.Name)
+					if rotated {
+						rollbackErr := client.ResumeSession(r.Context(), session.Status.WolfSessionID, liveSession.AESKey, liveSession.AESIV, liveSession.ClientIP)
+						if rollbackErr != nil {
+							klog.ErrorS(rollbackErr, "Failed to roll back resume stream keys", "session", session.Name)
+						}
+					}
+					sendResumeError(w, 503, "cannot save the resumed stream state; try again")
+					return
+				}
 			}
 			klog.Infof("Resuming existing session %s for user %s (streamURL: %s)",
 				session.Name, user.Name, session.Status.StreamURL)
@@ -645,6 +670,22 @@ func (s *RESTServer) resumeHandler(w http.ResponseWriter, r *http.Request) {
 		},
 		RTSPSessionURL: streamURL,
 		Resume:         1,
+	})
+}
+
+func (s *RESTServer) persistSessionStreamKeys(ctx context.Context, expected *v1alpha1types.Session, key, iv string) error {
+	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		current, err := s.SessionClient.Get(ctx, expected.Name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		if current.DeletionTimestamp != nil || current.Status.WolfSessionID != expected.Status.WolfSessionID || current.Status.ServiceName != expected.Status.ServiceName {
+			return fmt.Errorf("session changed while preparing resume")
+		}
+		current.Spec.Config.AESKey = key
+		current.Spec.Config.AESIV = iv
+		_, err = s.SessionClient.Update(ctx, current, metav1.UpdateOptions{FieldManager: "direwolf-resume"})
+		return err
 	})
 }
 

@@ -205,6 +205,20 @@ UnixSocketServer::UnixSocketServer(boost::asio::io_context &io_context,
 
   state_->http.add(
       HTTPMethod::POST,
+      "/api/v1/sessions/resume",
+      {
+          .summary = "Resume a stream session with new connection keys",
+          .description = "Replaces per-connection stream state without restarting the application runner.",
+          .request_description = APIDescription{.json_schema = rfl::json::to_schema<StreamSessionResumeRequest>()},
+          .response_description = {{200, {.json_schema = rfl::json::to_schema<GenericSuccessResponse>()}},
+                                   {400, {.json_schema = rfl::json::to_schema<GenericErrorResponse>()}},
+                                   {404, {.json_schema = rfl::json::to_schema<GenericErrorResponse>()}},
+                                   {500, {.json_schema = rfl::json::to_schema<GenericErrorResponse>()}}},
+          .handler = [this](auto req, auto socket) { endpoint_StreamSessionResume(req, socket); },
+      });
+
+  state_->http.add(
+      HTTPMethod::POST,
       "/api/v1/sessions/stop",
       {
           .summary = "Stop a stream session",

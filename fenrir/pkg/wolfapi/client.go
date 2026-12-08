@@ -56,11 +56,51 @@ type App struct {
 
 type Client interface {
 	AddSession(ctx context.Context, session Session) (string, error)
+	ResumeSession(ctx context.Context, sessionID, aesKey, aesIV, clientIP string) error
 	StopSession(ctx context.Context, sessionID string) error
 	ListSessions(ctx context.Context) ([]Session, error)
 	ListApps(ctx context.Context) ([]App, error)
 	ListClients(ctx context.Context) ([]ClientInfo, error)
 	SubscribeToEvents(ctx context.Context) (<-chan *sse.Event, error)
+}
+
+// ResumeSession replaces Wolf's per-connection stream state without starting
+// the application runner again. Moonlight intentionally supplies new stream
+// keys for every /resume request.
+func (c *client) ResumeSession(ctx context.Context, sessionID, aesKey, aesIV, clientIP string) error {
+	type ResumeSessionRequest struct {
+		SessionID string `json:"session_id"`
+		AESKey    string `json:"aes_key"`
+		AESIV     string `json:"aes_iv"`
+		ClientIP  string `json:"client_ip"`
+	}
+
+	u, err := url.JoinPath(c.apiURL, "/api/v1/sessions/resume")
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(ResumeSessionRequest{SessionID: sessionID, AESKey: aesKey, AESIV: aesIV, ClientIP: clientIP})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	var result Response
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return err
+	}
+	if !result.Success {
+		return fmt.Errorf("failed to resume session: %s", result.Error)
+	}
+	return nil
 }
 
 type client struct {

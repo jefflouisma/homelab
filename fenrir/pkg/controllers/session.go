@@ -1985,6 +1985,7 @@ func isTransientStreamError(err error) bool {
 	return strings.Contains(msg, "not ready") ||
 		strings.Contains(msg, "waiting for LoadBalancer ingress") ||
 		strings.Contains(msg, "waiting for PortsAllocated") ||
+		strings.Contains(msg, "stream key rotation") ||
 		strings.Contains(msg, "missing direwolf/client-ip annotation") ||
 		strings.Contains(msg, "failed to list sessions") ||
 		strings.Contains(msg, "connection refused")
@@ -2131,8 +2132,12 @@ func (c *SessionController) reconcileActiveStreams(
 
 	keyIVHash := util.Hash([]byte(session.Spec.Config.AESKey), []byte(session.Spec.Config.AESIV))
 	var found bool
+	var sessionIDFound bool
 	var recoveredSessionID string
 	for _, s := range sessions {
+		if session.Status.WolfSessionID != "" && s.ClientID == session.Status.WolfSessionID {
+			sessionIDFound = true
+		}
 		sHash := util.Hash([]byte(s.AESKey), []byte(s.AESIV))
 		if bytes.Equal(sHash, keyIVHash) {
 			found = true
@@ -2149,6 +2154,13 @@ func (c *SessionController) reconcileActiveStreams(
 		klog.Infof("Recovered Wolf session ID %s for session %s/%s", recoveredSessionID, session.Namespace, session.Name)
 	} else if !found && session.Status.WolfSessionID != "" {
 		klog.Infof("Session %s/%s found: %v, status: %v", session.Namespace, session.Name, found, session.Status.WolfSessionID)
+		if sessionIDFound {
+			// Moonlight uses fresh keys for every resume. The proxy updates Wolf
+			// and the Session CR in separate operations, so the stable session ID
+			// can briefly be present with either key pair. Preserve the live game
+			// while that rotation completes instead of deleting its pod.
+			return fmt.Errorf("waiting for Wolf stream key rotation for session %s/%s", session.Namespace, session.Name)
+		}
 		// Either the session was already added but not in the list, or
 		// the session was already in the list without being added.
 		//

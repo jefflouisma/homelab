@@ -400,6 +400,13 @@ std::string get_rtsp_ip_string(const std::string &local_ip, const events::Stream
   return use_fake_ip ? session.rtsp_fake_ip : local_ip;
 }
 
+// Upstream a28adc3: launching an app that is already running must resume the
+// existing session instead of starting a second runner.
+void resume(const std::shared_ptr<typename SimpleWeb::Server<SimpleWeb::HTTPS>::Response> &response,
+            const std::shared_ptr<typename SimpleWeb::Server<SimpleWeb::HTTPS>::Request> &request,
+            const state::PairedClient &current_client,
+            const immer::box<state::AppState> &state);
+
 void launch(const std::shared_ptr<typename SimpleWeb::Server<SimpleWeb::HTTPS>::Response> &response,
             const std::shared_ptr<typename SimpleWeb::Server<SimpleWeb::HTTPS>::Request> &request,
             const state::PairedClient &current_client,
@@ -413,6 +420,13 @@ void launch(const std::shared_ptr<typename SimpleWeb::Server<SimpleWeb::HTTPS>::
     server_error<SimpleWeb::HTTPS>(response);
     return;
   }
+
+  if (state::get_session_by_client(state->running_sessions->load(), current_client)) {
+    logs::log(logs::info, "[HTTP] Client already has a running session, resuming instead of relaunching");
+    resume(response, request, current_client, state);
+    return;
+  }
+
   auto client_ip = get_client_ip<SimpleWeb::HTTPS>(request);
   auto new_session = create_run_session(request->parse_query_string(), client_ip, current_client, state, app.value());
   state->event_bus->fire_event(immer::box<events::StreamSession>(*new_session));
@@ -453,9 +467,10 @@ void resume(const std::shared_ptr<typename SimpleWeb::Server<SimpleWeb::HTTPS>::
     send_xml<SimpleWeb::HTTPS>(response, SimpleWeb::StatusCode::success_ok, xml);
   } else {
     logs::log(logs::warning, "[HTTPS] Received resume event from an unregistered session, ip: {}", client_ip);
+    // Upstream 40858c3: do not append an error response after a successful
+    // resume response has already been written.
+    server_error<SimpleWeb::HTTPS>(response);
   }
-
-  server_error<SimpleWeb::HTTPS>(response);
 }
 
 void cancel(const std::shared_ptr<typename SimpleWeb::Server<SimpleWeb::HTTPS>::Response> &response,
