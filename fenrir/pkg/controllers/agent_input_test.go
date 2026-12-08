@@ -84,6 +84,12 @@ func TestAgentInputInventoryTracksItsEventStream(t *testing.T) {
 		return len(rows) == 1 && rows[0].SessionID == "session-b"
 	}, time.Second, time.Millisecond)
 	events <- "event: wolf::core::events::PauseStreamEvent\ndata: {\"session_id\":\"session-b\"}\n\n"
+	// A Moonlight disconnect pauses the stream but keeps its controller inventory
+	// available for the subsequent /resume request.
+	send("PlugDeviceEvent", "session-b", "/dev/input/event46", "13", "110")
+	require.Eventually(t, func() bool { return len(snapshot()) == 2 }, time.Second, time.Millisecond)
+	send("UnplugDeviceEvent", "session-b", "/dev/input/event43", "13", "107")
+	send("UnplugDeviceEvent", "session-b", "/dev/input/event46", "13", "110")
 	require.Eventually(t, func() bool { return len(snapshot()) == 0 }, time.Second, time.Millisecond)
 	cancel()
 	require.ErrorIs(t, <-done, context.Canceled)

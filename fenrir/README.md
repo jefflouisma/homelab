@@ -18,7 +18,7 @@ A streaming pod contains the application, Wolf, the agent, PulseAudio and the in
 
 The deployed stack uses MetalLB. Session Services share the proxy's address using the same sharing key and an explicit `metallb.io/loadBalancerIPs` annotation. The operator publishes an RTSP endpoint only after that exact address is assigned. Pending allocation and stream errors return to the work queue for retry.
 
-The sidecar remains subscribed to Wolf events. Readiness requires a live subscription; disconnects make it unready until reconnection. A paused stream stops its Wolf session. HTTP failures are returned to callers rather than treated as success.
+The sidecar remains subscribed to Wolf events. Readiness requires a live subscription; an event-stream failure makes it unready until reconnection. A Moonlight disconnect pauses Wolf's media pipelines while preserving the session, game process, compositor and virtual input devices for `/resume`; an explicit Moonlight quit still deletes the Kubernetes Session and its pod. HTTP failures are returned to callers rather than treated as success.
 
 The proxy receives explicit TLS file arguments and mounts `moonlight-server-identity`. Preserve that Secret across rollouts because Moonlight pins the server certificate. Pairing records alone cannot replace a lost server identity.
 

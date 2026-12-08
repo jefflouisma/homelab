@@ -67,10 +67,11 @@ func (a *Agent) Run(ctx context.Context) error {
 					utilruntime.HandleError(fmt.Errorf("failed to unmarshal pause stream event: %w", err))
 					continue
 				}
-				if err := a.WolfClient.StopSession(ctx, pauseEvent.SessionID); err != nil {
-					return fmt.Errorf("stop paused session: %w", err)
-				}
-				a.removeSessionDevices(pauseEvent.SessionID)
+				// Wolf pauses its media pipelines when Moonlight disconnects but keeps
+				// the runner, compositor and virtual input devices alive for resume.
+				// Stopping the session here destroys that resumable state before the
+				// client's subsequent /resume request can rotate its stream keys.
+				klog.InfoS("Wolf stream paused; preserving session for Moonlight resume", "sessionID", pauseEvent.SessionID)
 			}
 		}
 	}
