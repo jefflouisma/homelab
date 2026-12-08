@@ -30,7 +30,7 @@ spec:
       serviceAccountName: fenrir-operator
       containers:
         - name: packages
-          image: ghcr.io/jefflouisma/fenrir-packages:a63b81b
+          image: ghcr.io/jefflouisma/fenrir-packages:20aa5e4
           env:
             - name: POD_NAMESPACE
               valueFrom:
