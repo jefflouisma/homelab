@@ -110,8 +110,8 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: WOLF_IMAGE
-              # Android TV remote lifetime fix; retains EGL fence recovery
-              value: ghcr.io/jefflouisma/fenrir-wolf:f885d30@sha256:95e575a3c59eaafa6901494c3f7e2b7e6f75d7ecec1cc2bc6e4f73ebbda70953
+              # Moonlight resume re-key support; retains Android remote lifetime and EGL fence fixes
+              value: ghcr.io/jefflouisma/fenrir-wolf:a63b81b@sha256:899ef64c728df985e2a33c957f8274daab31482ab5ca0a2990212243e89da549
           resources:
             requests:
               cpu: 100m
