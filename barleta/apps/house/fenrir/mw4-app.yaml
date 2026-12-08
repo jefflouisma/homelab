@@ -21,7 +21,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: mw4
-          image: ghcr.io/jefflouisma/mw4-runtime@sha256:4b19fbe241ab3b651297399b7785eef39d2b05041e718563461615af57465dad
+          image: ghcr.io/jefflouisma/mw4-runtime@sha256:efabc13dd1b48de5d6716f5915522e7ff93c02ba9550aab04c5c0a251c7d7cf9
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/mw4-session", "--hold"]
           env:
