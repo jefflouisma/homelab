@@ -38,6 +38,8 @@ spec:
               value: fault,breadcrumbs
             - name: VKD3D_DEBUG
               value: err
+            - name: VKD3D_DISABLE_EXTENSIONS
+              value: VK_NV_raw_access_chains
             - name: LARP_PIPELINE_WAIT_MS
               value: "8"
           resources:
