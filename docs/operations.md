@@ -72,7 +72,7 @@ If an established Session loses `status.wolfSessionID`, the operator matches its
 
 When migrating from k3s ServiceLB to MetalLB, disabling ServiceLB does not clear its old Service finalizers. A deleting session Service can retain the streaming ports and block the next session. After confirming ServiceLB is disabled, no svclb pods remain, and MetalLB owns allocation, remove only the obsolete `service.kubernetes.io/load-balancer-cleanup` finalizer from affected Services. Preserve other finalizers and wait for the old Service to disappear before retrying a stream.
 
-Home Assistant uses `Recreate` because two instances cannot share its configuration database/lock. Its init container seeds the declared proxy stanza only when no `http` section exists. It preserves existing configuration and leaves a user-defined HTTP section under user control.
+Home Assistant uses `Recreate` because two instances cannot share its configuration database/lock. Its reverse-proxy settings live in Home Assistant's `.storage/http` on the PVC; no manifest or init container writes them.
 
 EmuDeck fills missing RPCS3 dialog settings after firmware preparation. A partial INI containing only display settings must not block a controller-only game launch at the welcome dialog. Existing explicit dialog preferences remain unchanged. `make validate` includes regression tests for fresh, partial, and customized profiles.
 

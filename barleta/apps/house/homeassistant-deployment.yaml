@@ -17,19 +17,6 @@ spec:
     requests:
       storage: 10Gi
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: homeassistant-config
-  namespace: house
-data:
-  proxy.yaml: |
-    http:
-      use_x_forwarded_for: true
-      trusted_proxies:
-        - 10.0.0.0/8
-        - 192.168.0.0/16
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -51,26 +38,6 @@ spec:
       # and Reolink ONVIF push reach Home Assistant at 192.168.1.10:8123.
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
-      initContainers:
-        - name: configure-proxy
-          # Home Assistant 2026.12.2 (multi-arch index digest).
-          image: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
-          command:
-            - python3
-            - -c
-            - |
-              from pathlib import Path
-              import re
-              config = Path('/config/configuration.yaml')
-              content = config.read_text() if config.exists() else 'default_config:\n'
-              if not re.search(r'^http\s*:', content, re.MULTILINE):
-                  config.write_text(content.rstrip() + '\n\n' + Path('/proxy/proxy.yaml').read_text())
-          volumeMounts:
-            - name: config
-              mountPath: /config
-            - name: proxy
-              mountPath: /proxy
-              readOnly: true
       containers:
         - name: homeassistant
           # Home Assistant 2026.12.2 (multi-arch index digest).
@@ -114,9 +81,6 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
       volumes:
-        - name: proxy
-          configMap:
-            name: homeassistant-config
         - name: config
           persistentVolumeClaim:
             claimName: homeassistant-config
