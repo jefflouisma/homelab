@@ -1,0 +1,26 @@
+# Home Assistant home location (latitude, longitude, elevation in metres).
+# Sealed because this repository is public. The homeassistant Deployment's
+# init container writes these values into configuration.yaml on the PVC.
+# Reseal with: kubeseal --scope namespace-wide --format yaml
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    # Unseal before the Deployment rolls so the init container sees the values.
+    argocd.argoproj.io/sync-wave: "-1"
+    sealedsecrets.bitnami.com/namespace-wide: "true"
+  name: homeassistant-location
+  namespace: house
+spec:
+  encryptedData:
+    elevation: AgBG40D6xH6wSYt+i49KGTumu1YRa5XyK75i/TE3OeoLatMJUgb1osqbaAzkdraOdVpTFnCar3I9tDSJdhvKbLqy6AjvmQaEYWJMNxFgzP4qkBkmSbh1rNP34O9qC8uVeCkKGK/JV+vbeIiI9/oB4j4qH1fR30ZeerYVP7rzpZQl4L2wHUIh0kN7oIal/VjoC5l6sa3RPJNnahv6ktzCh2CGIoJPZDqRNDHZWOZddOsiQbYMDctgFb3fHFR0Jcg9Mp1NghmZA3VCYTZqL8d3jn3insYjZ7ZdHHwOi17banaAapBaePgWYdX+TGrb+PlEChUOh57y8+gjVI+Ijufhxq7BXb7lIHLSZC9QobgdYZq3c+S3N6ETRaLCJKsLL9i1pk0+SzRq1zFaxlp5oIpd/M8qS8gU5gyJKC5bswMES1SWlVc4nMcK0RPo3/nkPk2vuPDTMGI8TcAyFnAIxqy2uaNazljtpKKxFqSZuinzVxmzO7v4w7ta5+aKMmUWEcEBt6Ej7LE33+9VrtTp60Oraibc1mbDnnNLU1WoYxh1A00sScsFUr0vObJ8OQ3ZJxbhPdujMeApMywQmfJCYDnM00J8my6TteEkyqpdCSwouiD12gXgiKsNqPKJg9P4BplkzQQMUpWSTBuXzDrrKceshU13yIKs5sEkTvVJGxMOm5CjFcUQ50DdTyk7NjSz7dAiRwB3WfA=
+    latitude: AgCgIkop1flUDLSbsqyQzUjssyJHR3HZtEGH4bYG1Qs/kKJ+htooIbCpWU8C285dFzsGJ5kQ1nDd7MKThCVPAckhh4nWH3+MEcBetlfcFl0/Z4N4mI3AVNipPL8+mq1VRD0/7w/rDUnLMWDMWdqrwDKRTN3zrrLBScB2zH/2/lu/zFzAXE212N+p/cGCpTDwY/Rdz0jeNuvmoj17WK4VrLnXhXuAu8JPGrcCBpYfcd+dacjgQJVa9W8SBfbwv4U72NIcRDnErbRkUtZBTDwhEc9fsm+JRZoOJ8VwWLjyxp9hfTQlwnCFwJeYlCO0CMkl9bfiV/4qYt4UztK0WqC/8M+Im3vYo/orcDZNuVnYinvBknfZpz3k04BKh5+4dE23Zmwy01Mme4ITgq7bzST/DVmahirwQwsGjnhACQhupYhKFH4k+A3SMtipTV7VNGy2pvenj635QO6HTRkFD6UpMZrq7XUFwd0EgP0hR7hJ/K+UMz6fNIQMUt7G+wAipP6uwTo+ZmvZOmhuI0Db9evnkP0W9hr7yb+XnsMP7eZUX5YyViJm4GlUtne8iRN7sWKuhG6qdomv6D1ApJhH4d97x6Y5TSZPSlExSDuoAqIFbRfZC+kfHtYzRz77stwfpE23JVz4roijYA9yQwNNMjB8UeLoxNRqEOCV9NuPrITrxVfuquKTPGsME8aeojK33KJxF69SfIyOBzDY
+    longitude: AgBOCfBf1twfH1TjQN3WLbJ66BrS32/uAitLLa4jEI3RqHrdcuo/7IbqhGlau62pOtD79y6XO2s/wV3RF1VSXbsQQWcm2o29+SH4vrn67yGEq4sfsyRskAB9aY+lw7J/vPtJBTJEw2GVgudIZWTt9Pq83JeMi+CS1oNX1Axrpy2jfRYB3sAwv7l4tWltSaIdmGA8BJmLFtZw+IzHEZd0AOao3UM6TMoQx+3QB3C244o0NVtw0sXHNlSHqVTWzeOWduMQ5pARiHLbbiGvNK4ny8nxb83euiNNhutNPHaBuEhonMa/zpy4MslXGbfPKF5/KyqM4so4z8BYLfB+p1wAhRL7qwLLxZ8tFtIQ31LB6w2Txu/aToBaY0wLZhKCt+NQ7mVbB495DjHyJSOr8ZadWWtM8Hqp2HHt9vJXmYm802BL6QQWOrzytMS4Z1JemavsyIvlceIeKIzpQZ+rIPjNep8QphrOxBAaHd0imCiNjaFDNlZXJ53BksIXLcy/NnxDGEReN7au7wieYPoSFg6j/7BCRcUG020gvlSswQ3T7KYL6reEdoSaSRXnLkwcDWWDtn0iO3s5qlXVSrqZ5KTUBMlwVAZuH2Dmx+oGSFLGFxoidMWnDtMv/kkVDQqC1s+MHCEPRWAxa7asBB+NKBdOgKKiA3e/L3+ujkRnfUnf9AFCRan15ku2+R1hpu77Pz+Ox1W47FtYYwntrcY=
+  template:
+    metadata:
+      annotations:
+        sealedsecrets.bitnami.com/namespace-wide: "true"
+      name: homeassistant-location
+      namespace: house
+    type: Opaque

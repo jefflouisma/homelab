@@ -33,11 +33,121 @@ spec:
     metadata:
       labels:
         app: homeassistant
+      annotations:
+        # Raise this when homeassistant-location.yaml changes so the pod is
+        # recreated and the init container applies the new values.
+        barleta.local/location-revision: "1"
     spec:
       # Host networking lets mDNS/SSDP discovery, Sonos event callbacks, HomeKit
       # and Reolink ONVIF push reach Home Assistant at 192.168.1.10:8123.
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
+      initContainers:
+        # Git declares the core settings below. Each pod start writes them into
+        # the `homeassistant:` block of configuration.yaml and removes the
+        # `http:` block that Home Assistant ignores since its HTTP settings
+        # moved to .storage/http. Everything else in the file is left alone.
+        - name: apply-declared-config
+          # Home Assistant 2026.12.2 (multi-arch index digest).
+          image: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
+          env:
+            - name: HA_CORE_TIME_ZONE
+              value: "America/Los_Angeles"
+            - name: HA_CORE_LATITUDE
+              valueFrom:
+                secretKeyRef:
+                  name: homeassistant-location
+                  key: latitude
+                  optional: true
+            - name: HA_CORE_LONGITUDE
+              valueFrom:
+                secretKeyRef:
+                  name: homeassistant-location
+                  key: longitude
+                  optional: true
+            - name: HA_CORE_ELEVATION
+              valueFrom:
+                secretKeyRef:
+                  name: homeassistant-location
+                  key: elevation
+                  optional: true
+          command:
+            - python3
+            - -c
+            - |
+              import os
+              import re
+              import shutil
+              from pathlib import Path
+
+              path = Path('/config/configuration.yaml')
+              declared = {}
+              for key in ('latitude', 'longitude', 'elevation', 'time_zone'):
+                  value = os.environ.get('HA_CORE_' + key.upper(), '').strip()
+                  if re.fullmatch(r'[A-Za-z0-9_+./-]+', value):
+                      declared[key] = value
+                  else:
+                      print(f'{key}: not declared, left as is')
+              original = path.read_text() if path.exists() else ''
+              lines = (original or 'default_config:\n').splitlines(keepends=True)
+              if not lines[-1].endswith('\n'):
+                  lines[-1] += '\n'
+
+
+              def block(name):
+                  # A top-level block runs until the next top-level key.
+                  for start, line in enumerate(lines):
+                      if re.match(name + r'\s*:', line):
+                          end = start + 1
+                          while end < len(lines) and (not lines[end].strip() or lines[end][0] in ' \t#'):
+                              end += 1
+                          return start, end
+                  return None
+
+
+              # Home Assistant ignores a YAML http block once its settings are in .storage/http.
+              while found := block('http'):
+                  start, end = found
+                  stop = max((i for i in range(start, end) if lines[i][0] in ' \t' and lines[i].strip()), default=start) + 1
+                  while stop < end and not lines[stop].strip():
+                      stop += 1
+                  del lines[start:stop]
+                  print('http: block removed')
+
+              found = block('homeassistant')
+              if found is None:
+                  lines += ['\n', 'homeassistant:\n'] + [f'  {key}: {value}\n' for key, value in declared.items()]
+                  print('homeassistant: block added')
+              elif lines[found[0]].split('#')[0].split(':', 1)[1].strip():
+                  print('homeassistant: is not a plain block, core settings left as is')
+              else:
+                  start, end = found
+                  body = lines[start + 1:end]
+                  first = next((line for line in body if line.strip() and line[0] in ' \t' and not line.lstrip().startswith('#')), '  ')
+                  indent = first[:len(first) - len(first.lstrip())]
+                  done, kept = set(), []
+                  for line in body:
+                      match = re.match(re.escape(indent) + r'([\w-]+)\s*:', line)
+                      if match and match.group(1) in declared:
+                          if match.group(1) in done:
+                              continue
+                          done.add(match.group(1))
+                          line = f'{indent}{match.group(1)}: {declared[match.group(1)]}\n'
+                      kept.append(line)
+                  lines[start + 1:end] = [f'{indent}{key}: {value}\n' for key, value in declared.items() if key not in done] + kept
+                  print('homeassistant: declared ' + ', '.join(declared))
+
+              text = ''.join(lines)
+              if text == original:
+                  print('configuration.yaml already matches the declared settings')
+              else:
+                  if path.exists():
+                      shutil.copy2(path, path.with_name(path.name + '.before-declared-config'))
+                  path.write_text(text)
+                  print('configuration.yaml updated')
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: homeassistant
           # Home Assistant 2026.12.2 (multi-arch index digest).
