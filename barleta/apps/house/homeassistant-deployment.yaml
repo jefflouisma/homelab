@@ -47,10 +47,14 @@ spec:
       labels:
         app: homeassistant
     spec:
+      # Host networking lets mDNS/SSDP discovery, Sonos event callbacks, HomeKit
+      # and Reolink ONVIF push reach Home Assistant at 192.168.1.10:8123.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
       initContainers:
         - name: configure-proxy
-          # Home Assistant 2026.12.0 (linux/amd64 platform digest).
-          image: ghcr.io/home-assistant/home-assistant@sha256:6bdeff76dcd53d628418b33bc58864c21cf908bedafdec045de0e9802fd431d1
+          # Home Assistant 2026.12.2 (multi-arch index digest).
+          image: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
           command:
             - python3
             - -c
@@ -69,8 +73,8 @@ spec:
               readOnly: true
       containers:
         - name: homeassistant
-          # Home Assistant 2026.12.0 (linux/amd64 platform digest).
-          image: ghcr.io/home-assistant/home-assistant@sha256:6bdeff76dcd53d628418b33bc58864c21cf908bedafdec045de0e9802fd431d1
+          # Home Assistant 2026.12.2 (multi-arch index digest).
+          image: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
           ports:
             - containerPort: 8123
           env:
@@ -85,19 +89,30 @@ spec:
               memory: 512Mi
             limits:
               cpu: 2000m
-              memory: 2Gi
+              memory: 4Gi
+          # Allows up to 10 minutes for integrations and recorder schema
+          # migrations before the liveness probe takes over.
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8123
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /
               port: 8123
             initialDelaySeconds: 60
             periodSeconds: 30
+            timeoutSeconds: 5
           readinessProbe:
             httpGet:
               path: /
               port: 8123
             initialDelaySeconds: 30
             periodSeconds: 10
+            timeoutSeconds: 5
       volumes:
         - name: proxy
           configMap:

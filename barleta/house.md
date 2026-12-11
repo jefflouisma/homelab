@@ -15,6 +15,6 @@ See the [Fenrir guide](apps/house/fenrir/README.md) for streaming/controller beh
 
 GPU containers use the Ubuntu-installed NVIDIA driver and Container Toolkit. Keep their working privileges, GPU library/device mounts, input devices, and supplementary group 996 when changing manifests. `nvidia-device-init.yaml` remains active. Validate real game video and controller input after GPU-related changes.
 
-Home Assistant keeps user configuration on its PVC and uses a `Recreate` strategy. Its proxy init container adds the declared HTTP proxy settings only when no HTTP section exists. It preserves automations, integrations, and an existing HTTP configuration.
+Home Assistant keeps user configuration on its PVC and uses a `Recreate` strategy. Its proxy init container adds the declared HTTP proxy settings only when no HTTP section exists. It preserves automations, integrations, and an existing HTTP configuration. The pod uses host networking so device discovery and callbacks (mDNS/SSDP, Sonos, HomeKit, ONVIF push) work; Home Assistant therefore also listens directly on `http://192.168.1.10:8123`.
 
 Former Harvester instructions are historical and available in Git commit `5a22b7a`. The active host configuration is in `bootstrap/`.
