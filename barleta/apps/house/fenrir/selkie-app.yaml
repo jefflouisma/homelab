@@ -24,7 +24,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: selkie
-          image: ghcr.io/jefflouisma/selkie-runtime@sha256:6ef0514b5a94cbf91e9367a52c8cd14e25c40fcba962053993c62e244f3965aa
+          image: ghcr.io/jefflouisma/selkie-runtime@sha256:08ad417d6e99b6e4038febb4169b340c43c92283c84b19ea80f6e85ea612921b
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/selkie-session", "--hold"]
           env:
