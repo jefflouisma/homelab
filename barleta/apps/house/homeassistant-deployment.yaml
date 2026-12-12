@@ -43,16 +43,23 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       initContainers:
-        # Git declares the core settings below. Each pod start writes them into
-        # the `homeassistant:` block of configuration.yaml and removes the
-        # `http:` block that Home Assistant ignores since its HTTP settings
-        # moved to .storage/http. Everything else in the file is left alone.
+        # Git declares the settings below. Each pod start writes the core
+        # settings into the `homeassistant:` block of configuration.yaml and
+        # removes the `http:` block that Home Assistant ignores since its HTTP
+        # settings moved to .storage/http. It then sets the reverse-proxy trust
+        # in .storage/http. Everything else in both files is left alone.
         - name: apply-declared-config
           # Home Assistant 2026.12.2 (multi-arch index digest).
           image: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
           env:
             - name: HA_CORE_TIME_ZONE
               value: "America/Los_Angeles"
+            # Only the k3s pod network (cluster-cidr) may set X-Forwarded-For:
+            # Traefik and cloudflared reach Home Assistant from pod IPs. LAN
+            # clients connect directly and are never trusted as proxies.
+            # Comma-separated networks.
+            - name: HA_HTTP_TRUSTED_PROXIES
+              value: "10.42.0.0/16"
             - name: HA_CORE_LATITUDE
               valueFrom:
                 secretKeyRef:
@@ -75,6 +82,8 @@ spec:
             - python3
             - -c
             - |
+              import ipaddress
+              import json
               import os
               import re
               import shutil
@@ -145,6 +154,55 @@ spec:
                       shutil.copy2(path, path.with_name(path.name + '.before-declared-config'))
                   path.write_text(text)
                   print('configuration.yaml updated')
+
+              # Reverse-proxy trust lives in .storage/http. Home Assistant starts
+              # with an untried `pending` config instead of `stable`, so both
+              # slots get the declared values. A pending config that then matches
+              # stable is cleared, as Home Assistant does, so no trial and
+              # auto-revert restart follow. Other keys and the version fields
+              # are kept.
+              store = Path('/config/.storage/http')
+              try:
+                  proxies = [str(ipaddress.ip_network(item.strip())) for item in os.environ.get('HA_HTTP_TRUSTED_PROXIES', '').split(',') if item.strip()]
+              except ValueError as error:
+                  proxies = []
+                  print(f'trusted_proxies: invalid declaration ({error})')
+              original, content = '', None
+              if proxies and store.exists():
+                  original = store.read_text()
+                  try:
+                      content = json.loads(original)
+                  except ValueError:
+                      pass
+              data = content.get('data') if isinstance(content, dict) and content.get('key') == 'http' and content.get('version') in (2, 3) else None
+              if not proxies:
+                  print('trusted_proxies: not declared, .storage/http left as is')
+              elif not original:
+                  print('.storage/http is missing or empty; the declared proxies apply from the next pod start after Home Assistant creates it')
+              elif content is None:
+                  print('.storage/http is not valid JSON; left for Home Assistant to handle')
+              elif not isinstance(data, dict) or not isinstance(data.get('stable'), dict):
+                  print('.storage/http has an unknown layout, left as is')
+              else:
+                  for slot in ('stable', 'pending'):
+                      if isinstance(data.get(slot), dict):
+                          data[slot]['use_x_forwarded_for'] = True
+                          data[slot]['trusted_proxies'] = proxies
+                  meta = ('created_at', 'error', 'error_message')
+                  if isinstance(data.get('pending'), dict) and all(data['pending'].get(k) == data['stable'].get(k) for k in set(data['pending']) | set(data['stable']) if k not in meta):
+                      data['pending'] = None
+                      print('http: pending config matched stable and was cleared')
+                  print('http: use_x_forwarded_for true, trusted_proxies ' + ', '.join(proxies))
+                  if content == json.loads(original):
+                      print('.storage/http already matches the declared settings')
+                  else:
+                      shutil.copy2(store, store.with_name(store.name + '.before-declared-config'))
+                      staged = store.with_name(store.name + '.declared-config-tmp')
+                      with os.fdopen(os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as handle:
+                          handle.write(json.dumps(content, indent=2, ensure_ascii=False))
+                      shutil.copymode(store, staged)
+                      os.replace(staged, store)
+                      print('.storage/http updated')
           volumeMounts:
             - name: config
               mountPath: /config
