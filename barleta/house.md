@@ -22,3 +22,11 @@ The Traefik route needs `use_x_forwarded_for` enabled and the trusted proxies `1
 The pod uses host networking so device discovery and callbacks (mDNS/SSDP, Sonos, HomeKit, ONVIF push) work; Home Assistant therefore also listens directly on `http://192.168.1.10:8123`.
 
 Former Harvester instructions are historical and available in Git commit `5a22b7a`. The active host configuration is in `bootstrap/`.
+
+## Matter
+
+The [Matter Server deployment](apps/house/matter-server.yaml) runs the [official self-managed container](https://github.com/matter-js/matterjs-server/blob/v1.6.1/docs/docker.md) on the same node as Home Assistant. Home Assistant OS support does not cover this deployment. Host networking lets the controller use LAN IPv6 and mDNS through the single default interface. Verify multicast and IPv6 routes learned from existing Thread border routers after host network changes.
+
+Use the manual Matter integration in Home Assistant with IPv4 loopback, port `5580` and path `/ws`. The controller API has no authentication. Keep it on loopback with no Service, ingress or external forwarding. Local host processes and other host-network pods share that trust boundary. The dashboard is disabled and controller output is suppressed to keep device and commissioning data out of logs. Check the pod probes, local `/health` response and loaded integration for readiness. Use the [Companion app sharing flow](https://www.home-assistant.io/integrations/matter/#sharing-a-device-from-another-platform-with-home-assistant) for devices already paired elsewhere.
+
+Keep the `matter-server-data` claim and its private fabric directory across rollouts. The deployment uses one replica, `Recreate` and a directory lock. For rollback, disable the integration in Home Assistant if necessary and set replicas to zero in Git. Preserve the claim manifest and its Argo retention annotations. Deleting the claim destroys local-path data. Before upgrades, take an encrypted offline backup of the stopped controller's full volume. Restore a compatible image and the same fabric before re-enabling the integration. Never run two copies of a fabric.

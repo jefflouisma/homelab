@@ -1,0 +1,114 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matter-server-data
+  namespace: house
+  annotations:
+    # local-path deletes the backing store with the claim. Keep the fabric
+    # across application deletion, manifest rollback and controller upgrades.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matter-server
+  namespace: house
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: matter-server
+  template:
+    metadata:
+      labels:
+        app: matter-server
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: g913
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: matter-server
+          image: ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            # Unauthenticated controller API. HA shares the node's loopback.
+            - name: LISTEN_ADDRESS
+              value: "127.0.0.1"
+            - name: PORT
+              value: "5580"
+            - name: DISABLE_DASHBOARD
+              value: "true"
+            - name: STORAGE_PATH
+              value: /data/fabric
+            - name: HOME
+              value: /data/fabric
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              # Use the single default LAN interface for mDNS, never a CNI bridge.
+              PRIMARY_INTERFACE=$(awk '$2 == "00000000" { print $1 }' /proc/net/route)
+              test -n "$PRIMARY_INTERFACE" && test -d "/sys/class/net/$PRIMARY_INTERFACE" || exit 1
+              export PRIMARY_INTERFACE
+              # local-path creates a shared-writable root. Keep keys private and
+              # lock the directory because RWO permits multiple pods on one node.
+              umask 077
+              mkdir -p "$STORAGE_PATH"
+              test ! -L "$STORAGE_PATH"
+              chmod 0700 "$STORAGE_PATH"
+              # Do not forward device or commissioning diagnostics to cluster logs.
+              exec flock --nonblock --no-fork "$STORAGE_PATH" \
+                node --enable-source-maps /app/node_modules/matter-server/dist/esm/MatterServer.js \
+                >/dev/null 2>&1
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 1Gi
+          startupProbe:
+            httpGet: &health
+              host: "127.0.0.1"
+              port: 5580
+              path: /health
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            httpGet: *health
+            timeoutSeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: *health
+            timeoutSeconds: 5
+            periodSeconds: 60
+            failureThreshold: 6
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: matter-server-data
