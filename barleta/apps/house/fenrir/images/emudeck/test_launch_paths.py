@@ -23,7 +23,11 @@ class LaunchPathTests(unittest.TestCase):
                      if isinstance(document, dict)]
         apps = [document for document in documents if document.get("kind") == "App"]
         # Cove is offline; its manifest is kept disabled so it can be restored with saved profiles.
-        self.assertCountEqual([app["metadata"]["name"] for app in apps], ["emudeck", "mw4", "selkie"])
+        self.assertCountEqual(
+            [app["metadata"]["name"] for app in apps],
+            ["emudeck", "mw4", "selkie", "selkie-performance"],
+        )
+        self.assertEqual(len({app["spec"]["id"] for app in apps}), len(apps))
         package_consumers = [
             app["metadata"]["name"] for app in apps
             if any(volume.get("persistentVolumeClaim", {}).get("claimName") == "fenrir-packages"
@@ -44,6 +48,34 @@ class LaunchPathTests(unittest.TestCase):
             self.assertIn(core, dockerfile)
         self.assertTrue((SOURCE / "config/retroarch.cfg").is_file())
         self.assertTrue((SOURCE / "autoconfig/sdl2/Wolf_X-Box_One_virtual_pad.cfg").is_file())
+
+    def test_selkie_performance_is_an_opt_in_session_on_the_same_runtime(self) -> None:
+        def launcher(name):
+            spec = yaml.safe_load((SOURCE.parents[1] / f"{name}-app.yaml").read_text())["spec"]
+            pod = spec["template"]["spec"]
+            env = pod["containers"][0].pop("env")
+            values = {entry["name"]: entry["value"] for entry in env}
+            self.assertEqual(len(values), len(env))
+            return spec["id"], pod, values
+
+        normal_id, normal, base = launcher("selkie")
+        performance_id, performance, quick = launcher("selkie-performance")
+        self.assertEqual((normal_id, performance_id), (13, 15))
+        self.assertEqual(normal, performance)
+        self.assertNotIn("SELKIE_GRAPHICS_PROFILE", base)
+        self.assertEqual(base["LARP_CORES"], "fast")
+        self.assertEqual(base["LARP_DLSS_PRESET"], "M")
+        self.assertEqual(quick, {
+            **base,
+            "LARP_CORES": "jobs",
+            "LARP_DLSS_PRESET": "K",
+            "SELKIE_GRAPHICS_PROFILE": "series-x-performance",
+        })
+        self.assertEqual(base["LARP_RESOLUTION"], "1920x1080")
+        self.assertEqual(base["LARP_FRAME_RATE"], "60")
+        self.assertEqual(base["LARP_UPSCALER"], "dlss")
+        self.assertEqual(base["LARP_UPSCALER_SCALE"], "quality")
+        self.assertEqual(base["LARP_FRAME_GENERATION"], "off")
 
     def test_image_build_ignores_test_only_and_workflow_only_changes(self) -> None:
         repository = SOURCE.parents[5]

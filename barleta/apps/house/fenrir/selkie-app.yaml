@@ -24,7 +24,7 @@ spec:
         supplementalGroups: [996]
       containers:
         - name: selkie
-          image: ghcr.io/jefflouisma/selkie-runtime@sha256:4565aadb419da56688072e5cc89293a99788be41eac09992065de7d0ad97e3b8
+          image: ghcr.io/jefflouisma/selkie-runtime@sha256:d7169c17b2b4e5303f745290d57bd0fec1551a7c3ffa1c208c45111d3d5cdab6
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/selkie-session", "--hold"]
           env:
@@ -39,9 +39,23 @@ spec:
             - name: VKD3D_DEBUG
               value: err
             - name: VKD3D_DISABLE_EXTENSIONS
-              value: VK_NV_raw_access_chains
+              value: VK_NV_raw_access_chains,VK_KHR_swapchain_maintenance1
             - name: LARP_PIPELINE_WAIT_MS
               value: "8"
+            - name: LARP_RESOLUTION
+              value: "1920x1080"
+            - name: LARP_FRAME_RATE
+              value: "60"
+            - name: LARP_UPSCALER
+              value: "dlss"
+            - name: LARP_UPSCALER_SCALE
+              value: "quality"
+            - name: LARP_FRAME_GENERATION
+              value: "off"
+            - name: LARP_DLSS_PRESET
+              value: "M"
+            - name: LARP_CORES
+              value: "fast"
           resources:
             requests:
               cpu: "2"

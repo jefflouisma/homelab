@@ -1,0 +1,95 @@
+apiVersion: direwolf.games-on-whales.github.io/v1alpha1
+kind: App
+metadata:
+  name: selkie-performance
+  namespace: house
+spec:
+  id: 15
+  title: Selkie Performance
+  isHDRSupported: false
+  appAssetWebP: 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
+  wolfConfig:
+    startVirtualCompositor: true
+    startAudioServer: true
+    runner:
+      type: process
+      runCommand: sleep infinity
+  template:
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: selkie-ghcr-pull
+      securityContext:
+        supplementalGroups: [996]
+      containers:
+        - name: selkie
+          image: ghcr.io/jefflouisma/selkie-runtime@sha256:d7169c17b2b4e5303f745290d57bd0fec1551a7c3ffa1c208c45111d3d5cdab6
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/selkie-session", "--hold"]
+          env:
+            - name: WINEDLLOVERRIDES
+              value: winemenubuilder.exe=d;d3dcompiler_47=n,b
+            - name: __GL_SHADER_DISK_CACHE_SIZE
+              value: "8589934592"
+            - name: __GL_SHADER_DISK_CACHE_SKIP_CLEANUP
+              value: "1"
+            - name: VKD3D_CONFIG
+              value: fault,breadcrumbs
+            - name: VKD3D_DEBUG
+              value: err
+            - name: VKD3D_DISABLE_EXTENSIONS
+              value: VK_NV_raw_access_chains,VK_KHR_swapchain_maintenance1
+            - name: LARP_PIPELINE_WAIT_MS
+              value: "8"
+            - name: LARP_RESOLUTION
+              value: "1920x1080"
+            - name: LARP_FRAME_RATE
+              value: "60"
+            - name: LARP_UPSCALER
+              value: "dlss"
+            - name: LARP_UPSCALER_SCALE
+              value: "quality"
+            - name: LARP_FRAME_GENERATION
+              value: "off"
+            - name: LARP_DLSS_PRESET
+              value: "K"
+            - name: LARP_CORES
+              value: "jobs"
+            - name: SELKIE_GRAPHICS_PROFILE
+              value: "series-x-performance"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 4Gi
+            limits:
+              cpu: "16"
+              memory: 32Gi
+          securityContext:
+            privileged: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          volumeMounts:
+            - name: game
+              mountPath: /game
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: home
+              mountPath: /home/selkie
+            - name: nvidia-sdk
+              mountPath: /opt/selkie/nvidia-sdk
+              readOnly: true
+              recursiveReadOnly: Enabled
+      volumes:
+        - name: game
+          hostPath:
+            path: /home/jeff/selkie/title
+            type: Directory
+        - name: home
+          hostPath:
+            path: /home/jeff/selkie/home
+            type: Directory
+        - name: nvidia-sdk
+          hostPath:
+            path: /home/jeff/selkie/nvidia-sdk
+            type: Directory
