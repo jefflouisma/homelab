@@ -13,7 +13,6 @@ Fenrir is a Kubernetes-native adaptation of [Wolf (games-on-whales)](https://gam
 | `moonlight-proxy.yaml` | Entry point for Moonlight clients |
 | `emudeck-app.yaml` | ES-DE, standalone emulators, and bundled RetroArch cores |
 | `selkie-app.yaml` | Selkie with normal graphics and persistent caches |
-| `selkie-performance-app.yaml` | Optional Series X performance profile on the same runtime |
 | `cove-app.yaml.disabled` | Cove template retained offline; excluded from Argo CD reconciliation |
 | `storage.yaml` | PVCs for games and saves |
 | `packages.yaml` | Independent ES-DE, KytyPS5, PS5Plus, shadPS4, RPCS3, Eden and Eglantine package staging, activation and rollback |
@@ -34,17 +33,12 @@ Fenrir is deployed automatically via ArgoCD when manifests are committed.
    - Open Moonlight on Apple TV
    - Add server by **IP address** (hostname not supported on Apple TV)
    - Open http://192.168.1.221:47989/ on another device and enter the Apple TV's PIN
-   - Select "EmuDeck" for ES-DE, "Selkie" for normal graphics or "Selkie Performance" for the faster Series X profile.
+   - Select "EmuDeck" for ES-DE or "Selkie" for Series X.
    - Cove is currently offline and unavailable in Moonlight.
 
-### Comparing the two Selkie launchers
+### Selkie
 
-Choose a 1920 × 1080, 60 Hz stream and keep Series X selected. Both apps use DLSS Quality, cap rendering at 60 FPS and leave frame generation off. The frame rate can fall below the cap in busy scenes. Allow the first launch to finish building pipelines.
-
-* **Selkie** (ID 13) keeps the saved detail settings, requests DLSS preset M and uses fast cores.
-* **Selkie Performance** (ID 15) requests DLSS preset K and separates job workers from render threads. It sets object detail distance to 0.25 and tree quality to high for that session. Distant objects may simplify sooner.
-
-End the current session in Moonlight before switching. Both launchers share saves, settings, the Proton prefix and caches. The session lock protects that shared home. Keep both image digests together when promoting or rolling back a runtime.
+Choose **Selkie** (ID 13) and a 1920 × 1080, 60 Hz stream. Keep Series X selected. The launcher uses saved detail settings, DLSS Quality and a 60 FPS cap with frame generation off. Busy scenes can run below the cap. Allow pipeline compilation to finish on the first launch after a runtime update.
 
 ## ArgoCD Applications
 
