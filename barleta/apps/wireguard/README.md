@@ -40,7 +40,7 @@ kubectl create secret generic wireguard-keys -n wireguard --dry-run=client -o ya
       --merge-into "$OLDPWD/barleta/apps/wireguard/wireguard-keys.yaml"
 ```
 
-Run the last command from the repository root (or adjust the path). `--merge-into` adds the new key and keeps the existing encrypted values. Then:
+Run the last command from the repository root (or adjust the path). `--merge-into` adds the new key and keeps the existing encrypted values. It also drops the file's header comment; restore it before committing. Then:
 
 1. Add a line to `WG_PEERS` in `wireguard.yaml` with the name, `laptop.pub` and the next free address, for example `laptop <public key> 172.27.66.3/32`. Changing `WG_PEERS` rolls the pod, which loads the new peer.
 2. Write the client configuration from the template below and import it on the device (`qrencode -t ansiutf8 < laptop.conf` for a phone).

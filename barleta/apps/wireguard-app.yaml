@@ -1,0 +1,30 @@
+# WireGuard ArgoCD Application
+# Deploys the home-LAN VPN server (barleta/apps/wireguard). Image updates are
+# commits from .github/workflows/wireguard-image.yml that this app syncs.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: wireguard
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/jefflouisma/homelab.git
+    targetRevision: main
+    path: barleta/apps/wireguard
+    directory:
+      recurse: true
+      include: "*.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: wireguard
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

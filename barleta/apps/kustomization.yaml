@@ -6,6 +6,7 @@ resources:
   - analytics-app.yaml
   - house-app.yaml
   - identity-app.yaml
+  - wireguard-app.yaml
   - metallb-app.yaml
   - gateway-api-app.yaml
   - sealed-secrets-app.yaml
