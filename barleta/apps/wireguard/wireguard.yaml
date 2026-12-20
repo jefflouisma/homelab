@@ -1,0 +1,180 @@
+# WireGuard VPN into the home LAN. See README.md in this directory.
+#
+# The tunnel runs in the host kernel's WireGuard module. The pod keeps the
+# interface in its own network namespace, so nothing here changes the host's
+# routes, firewall or hostNetwork services. Clients are masqueraded to the pod
+# address and reach the LAN through the normal k3s pod egress path.
+#
+# The only exposed port is UDP 51820 on 192.168.1.10 (CNI hostPort). The
+# gateway forwards the public UDP port to that address.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wireguard
+  namespace: wireguard
+  labels:
+    app: wireguard
+spec:
+  replicas: 1
+  # The hostPort can belong to only one pod at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: wireguard
+  template:
+    metadata:
+      labels:
+        app: wireguard
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: g913
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 5
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Configures wg0 and its forwarding rules in the pod network
+        # namespace, then exits. Root is needed only here, with NET_ADMIN as
+        # its single capability. Peer changes in WG_PEERS roll the pod.
+        - name: setup
+          image: ghcr.io/jefflouisma/wireguard:pending
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["NET_ADMIN"]
+          env:
+            - name: WG_ADDRESS
+              value: "172.27.66.1/24"
+            - name: WG_PORT
+              value: "51820"
+            # Pod eth0 is 1450 (flannel). 1450 - 80 bytes of WireGuard/IPv6
+            # overhead keeps tunnel packets unfragmented. Clients use the same.
+            - name: WG_MTU
+              value: "1370"
+            # Destinations clients may not reach: k3s pods and services.
+            - name: WG_BLOCKED
+              value: "10.42.0.0/16, 10.43.0.0/16"
+            # One peer per line: name, public key, tunnel address. The
+            # preshared key is <name>.psk in the wireguard-keys SealedSecret.
+            - name: WG_PEERS
+              value: |
+                phone ns7oJ2/8AYBPzBZcwNSWj1Kj2dfzQ8/nCe8ypTWOagQ= 172.27.66.2/32
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              test "$(cat /proc/sys/net/ipv4/ip_forward)" = 1 || {
+                echo "IPv4 forwarding is disabled in the pod network namespace" >&2
+                exit 1
+              }
+              # A restarted pod sandbox may still hold the previous interface.
+              ip link delete wg0 2>/dev/null || true
+              ip link add wg0 type wireguard
+              wg set wg0 listen-port "$WG_PORT" private-key /keys/server.key
+              printf '%s\n' "$WG_PEERS" | while read -r name key allowed; do
+                case "$name" in ''|'#'*) continue ;; esac
+                wg set wg0 peer "$key" preshared-key "/keys/$name.psk" allowed-ips "$allowed"
+                echo "peer $name $allowed"
+              done
+              ip address add "$WG_ADDRESS" dev wg0
+              ip link set wg0 mtu "$WG_MTU" up
+              subnet=$(ip -4 -o route show dev wg0 proto kernel | awk '{ print $1 }')
+              # Forward tunnel traffic out of eth0 only, masqueraded to the pod
+              # address. Nothing is forwarded into the tunnel unless a client
+              # started the connection, and clients cannot reach each other.
+              nft -f - <<EOF
+              table ip wireguard
+              delete table ip wireguard
+              table ip wireguard {
+                chain forward {
+                  type filter hook forward priority filter; policy drop;
+                  ct state established,related accept
+                  iifname "wg0" oifname "eth0" ip daddr { $WG_BLOCKED } drop
+                  iifname "wg0" oifname "eth0" accept
+                }
+                chain postrouting {
+                  type nat hook postrouting priority srcnat; policy accept;
+                  ip saddr $subnet oifname "eth0" masquerade
+                }
+              }
+              EOF
+              # wg show hides private and preshared keys.
+              wg show wg0
+          volumeMounts:
+            - name: keys
+              mountPath: /keys
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              cpu: 200m
+              memory: 32Mi
+      containers:
+        # Holds the pod (and its network namespace) open. No capabilities, no
+        # key material, not root. The interface stays configured while it runs.
+        - name: wireguard
+          image: ghcr.io/jefflouisma/wireguard:pending
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          command: ["/bin/sh", "-c"]
+          args:
+            - trap 'exit 0' TERM INT; while :; do sleep 3600 & wait $!; done
+          ports:
+            - name: wireguard
+              containerPort: 51820
+              hostPort: 51820
+              hostIP: 192.168.1.10
+              protocol: UDP
+          readinessProbe:
+            exec:
+              # wg0 exists and is administratively up (IFF_UP).
+              command: ["/bin/sh", "-c", "test $(( $(cat /sys/class/net/wg0/flags) & 1 )) = 1"]
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 1m
+              memory: 4Mi
+            limits:
+              cpu: 50m
+              memory: 16Mi
+      volumes:
+        - name: keys
+          secret:
+            secretName: wireguard-keys
+            defaultMode: 0400
+---
+# Only the WireGuard port is reachable on the pod. kube-router enforces this.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: wireguard
+  namespace: wireguard
+spec:
+  podSelector:
+    matchLabels:
+      app: wireguard
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: UDP
+          port: 51820

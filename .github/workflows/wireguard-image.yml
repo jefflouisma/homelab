@@ -1,0 +1,166 @@
+name: Build WireGuard image
+
+# Keeps the WireGuard configurator image current without manual steps.
+# Every day it rebuilds the image from the newest Alpine 3.x with all package
+# upgrades, tests it on the runner kernel with the Deployment's real setup
+# script, and publishes it only when the installed packages (or the image
+# recipe) differ from what is deployed. A publication commits the new
+# tag@digest to the Deployment on main; Argo CD then rolls the pod.
+
+on:
+  schedule:
+    # 03:17 Pacific standard time, when the VPN is least likely in use.
+    - cron: "17 11 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "barleta/apps/wireguard/**"
+      - ".github/workflows/wireguard-image.yml"
+  pull_request:
+    paths:
+      - "barleta/apps/wireguard/**"
+      - ".github/workflows/wireguard-image.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: wireguard-image
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/jefflouisma/wireguard
+  CONTEXT: barleta/apps/wireguard/image
+  MANIFEST: barleta/apps/wireguard/wireguard.yaml
+  TMPDIR: /Volumes/4TB_Drive/tmp/wireguard-image
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare temporary drive path
+        run: |
+          sudo mkdir -p "$TMPDIR"
+          sudo chown -R "$(id -u):$(id -g)" "$TMPDIR"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install PyYAML==6.0.3
+
+      - name: Build candidate from the newest Alpine 3.x
+        id: build
+        run: |
+          docker pull alpine:3
+          BASE=$(docker inspect --format '{{index .RepoDigests 0}}' alpine:3)
+          RECIPE=$(git ls-files -s "$CONTEXT" | sha256sum | cut -d' ' -f1)
+          docker build --pull --no-cache --provenance=false --sbom=false \
+            --build-arg BASE_IMAGE="$BASE" \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.base.name="$BASE" \
+            --label org.barleta.recipe="$RECIPE" \
+            -t wireguard:candidate "$CONTEXT"
+          echo "recipe=$RECIPE" >> "$GITHUB_OUTPUT"
+          echo "alpine=$(docker run --rm --entrypoint cat wireguard:candidate /etc/alpine-release)" >> "$GITHUB_OUTPUT"
+          docker image ls wireguard:candidate
+
+      - name: Test the Deployment's setup script against the runner kernel
+        run: |
+          WORK="$TMPDIR/smoke"
+          rm -rf "$WORK" && mkdir -p "$WORK/keys" "$WORK/run"
+          python - "$MANIFEST" "$WORK" <<'PY'
+          import shlex, sys, yaml
+          manifest, work = sys.argv[1], sys.argv[2]
+          deployment = next(d for d in yaml.safe_load_all(open(manifest)) if d and d['kind'] == 'Deployment')
+          spec = deployment['spec']['template']['spec']
+          setup = next(c for c in spec['initContainers'] if c['name'] == 'setup')
+          env = {e['name']: e['value'] for e in setup['env']}
+          with open(f'{work}/run/setup.sh', 'w') as out:
+              for name, value in env.items():
+                  out.write(f'export {name}={shlex.quote(value)}\n')
+              out.write(setup['args'][0])
+          with open(f'{work}/peers', 'w') as out:
+              out.writelines(line.split()[0] + '\n' for line in env['WG_PEERS'].splitlines()
+                             if line.strip() and not line.startswith('#'))
+          PY
+          # Throwaway keys. Root in the container has no DAC override, so the
+          # files must be world-readable here (never in the cluster).
+          docker run --rm --entrypoint wg wireguard:candidate genkey > "$WORK/keys/server.key"
+          while read -r peer; do
+            docker run --rm --entrypoint wg wireguard:candidate genpsk > "$WORK/keys/$peer.psk"
+          done < "$WORK/peers"
+          chmod 0644 "$WORK"/keys/*
+          # Same restrictions as the setup init container.
+          docker run --rm --read-only --user 0:0 --cap-drop ALL --cap-add NET_ADMIN \
+            --security-opt no-new-privileges \
+            -v "$WORK/keys:/keys:ro" -v "$WORK/run:/smoke:ro" \
+            --entrypoint /bin/sh wireguard:candidate -e /smoke/setup.sh
+          # The holder container runs unprivileged and stops promptly.
+          docker run -d --name wireguard-holder --read-only --user 65532:65532 --cap-drop ALL \
+            --security-opt no-new-privileges --entrypoint /bin/sh wireguard:candidate \
+            -c "trap 'exit 0' TERM INT; while :; do sleep 3600 & wait \$!; done"
+          sleep 2
+          docker stop -t 5 wireguard-holder
+          test "$(docker inspect --format '{{.State.ExitCode}}' wireguard-holder)" = 0
+          docker rm wireguard-holder
+          rm -rf "$WORK"
+
+      - name: Compare with the deployed image
+        id: compare
+        run: |
+          docker run --rm --user 0:0 --cap-drop ALL --entrypoint /sbin/apk wireguard:candidate info -v \
+            | sort > "$TMPDIR/candidate.txt"
+          CURRENT=$(grep -oE "$IMAGE:[^[:space:]\"]+@sha256:[0-9a-f]{64}" "$MANIFEST" | head -1 || true)
+          PUBLISH=true
+          : > "$TMPDIR/changes.txt"
+          if [ -n "$CURRENT" ]; then
+            PINNED="$IMAGE@${CURRENT#*@}"
+            docker pull -q "$PINNED"
+            docker run --rm --user 0:0 --cap-drop ALL --entrypoint /sbin/apk "$PINNED" info -v \
+              | sort > "$TMPDIR/deployed.txt"
+            DEPLOYED_RECIPE=$(docker inspect --format '{{ index .Config.Labels "org.barleta.recipe" }}' "$PINNED")
+            diff "$TMPDIR/deployed.txt" "$TMPDIR/candidate.txt" | sed -n 's/^</-/p; s/^>/+/p' > "$TMPDIR/changes.txt" || true
+            if [ ! -s "$TMPDIR/changes.txt" ] && [ "$DEPLOYED_RECIPE" = "${{ steps.build.outputs.recipe }}" ]; then
+              PUBLISH=false
+            fi
+            if [ "$DEPLOYED_RECIPE" != "${{ steps.build.outputs.recipe }}" ]; then
+              echo "image recipe changed" >> "$TMPDIR/changes.txt"
+            fi
+          else
+            echo "first published image" > "$TMPDIR/changes.txt"
+          fi
+          echo "Deployed: ${CURRENT:-none}"
+          echo "Publish: $PUBLISH"
+          cat "$TMPDIR/changes.txt"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+
+      - name: Publish and pin the new digest
+        if: steps.compare.outputs.publish == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          TAG="${{ steps.build.outputs.alpine }}-$(date -u +%Y%m%d%H%M)"
+          docker tag wireguard:candidate "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG"
+          DIGEST=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | jq -r .digest)
+          case "$DIGEST" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "bad digest $DIGEST" >&2; exit 1 ;; esac
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            if [ ! -f "$MANIFEST" ]; then echo "No manifest; published $IMAGE:$TAG@$DIGEST only"; exit 0; fi
+            sed -i -E "s|$IMAGE:[^[:space:]\"]+|$IMAGE:$TAG@$DIGEST|g" "$MANIFEST"
+            git add "$MANIFEST"
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "chore(wireguard): deploy rebuilt image $TAG" -m "$(cat "$TMPDIR/changes.txt")"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1

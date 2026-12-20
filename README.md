@@ -10,6 +10,7 @@ Barleta runs on **Ubuntu 24.04 and a single-node k3s cluster** on `g913` (`192.1
 | `barleta/apps/kustomization.yaml` | Explicit list of root resources and child applications |
 | `barleta/apps/house/` | Fenrir, media, home automation, and GPU device initialization |
 | `barleta/apps/identity/` | PostgreSQL, Keycloak, and ingress definitions |
+| `barleta/apps/wireguard/` | WireGuard VPN into the home LAN and its self-updating image |
 | `barleta/apps/analytics/` | Grafana, Loki, Alloy, and provisioned dashboards; the legacy path is retained for stable Argo ownership |
 | `fenrir/cmd/`, `fenrir/pkg/` | Go operator, Moonlight proxy, and Wolf sidecar |
 | `fenrir/images/wolf/` | Wolf source and its compatible, pinned image build |

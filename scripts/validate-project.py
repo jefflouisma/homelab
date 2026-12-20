@@ -38,7 +38,7 @@ def main():
     for directory in ['barleta/apps', 'barleta/apps/analytics']:
         rendered = subprocess.check_output(['kubectl', 'kustomize', directory], cwd=ROOT, text=True)
         check_resources(yaml.safe_load_all(rendered), directory)
-    for directory in ['barleta/apps/identity', 'barleta/apps/house']:
+    for directory in ['barleta/apps/identity', 'barleta/apps/house', 'barleta/apps/wireguard']:
         documents = [document for path in (ROOT / directory).rglob('*.yaml') for document in yaml.safe_load_all(path.read_text())]
         check_resources(documents, directory)
 
