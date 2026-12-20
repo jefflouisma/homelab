@@ -6,6 +6,7 @@ A WireGuard server on g913 that gives remote clients access to the home LAN (`19
 | --- | --- |
 | Public entry | UDP `51820` on `192.168.1.10` (CNI `hostPort`); the gateway forwards the public UDP port here |
 | Tunnel subnet | `172.27.66.0/24`; server `.1`, `phone` `.2` |
+| Client endpoint | The home's public IPv4 address, written only into client configurations (never into this repository). No dynamic DNS name exists yet, so clients need a new configuration if the address changes |
 | Client MTU | `1370` (pod `eth0` is 1450 under flannel, minus 80 bytes of WireGuard overhead) |
 | Keys | `wireguard-keys` SealedSecret: `server.key` and one `<peer>.psk` per peer |
 | Peers | `WG_PEERS` in [wireguard.yaml](wireguard.yaml): name, public key, tunnel address |
@@ -72,4 +73,10 @@ kubectl get applications.argoproj.io wireguard -n argocd
 kubectl logs -n wireguard deploy/wireguard -c setup
 ```
 
-The `setup` log lists the peers and the `wg show` output, which hides private and preshared keys. `wg show` with live handshakes needs NET_ADMIN in the pod's network namespace; on g913 run `sudo nsenter -t "$(pgrep -f 'sleep 3600' -n)" -n wg show` only if `wg` is installed on the host, or check the handshake from the client.
+The `setup` log lists the peers and the `wg show` output, which hides private and preshared keys. For live handshakes and transfer counters, read the interface from the pod's namespaces on g913. This is read-only and uses the `wg` binary inside the container, because the host has no wireguard-tools:
+
+```sh
+CID=$(sudo k3s crictl ps -q --name '^wireguard$' --label io.kubernetes.pod.namespace=wireguard)
+PID=$(sudo k3s crictl inspect --output go-template --template '{{.info.pid}}' "$CID")
+sudo nsenter -t "$PID" -n -m wg show wg0
+```

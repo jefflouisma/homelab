@@ -68,8 +68,6 @@ spec:
             - name: WG_PEERS
               value: |
                 phone ns7oJ2/8AYBPzBZcwNSWj1Kj2dfzQ8/nCe8ypTWOagQ= 172.27.66.2/32
-                # Temporary LAN verification peer; removed after the end-to-end test.
-                lan-test Z+D8rd3IYU9y4z6sveWHAFhZRnFe9NgKll2pRLt5Two= 172.27.66.99/32
           command: ["/bin/sh", "-ec"]
           args:
             - |
