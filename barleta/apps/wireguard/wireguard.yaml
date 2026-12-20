@@ -41,7 +41,7 @@ spec:
         # namespace, then exits. Root is needed only here, with NET_ADMIN as
         # its single capability. Peer changes in WG_PEERS roll the pod.
         - name: setup
-          image: ghcr.io/jefflouisma/wireguard:3.25.1-202612200158@sha256:9e5584f282d30e4c7cef8ce3cc10a1d809aa38337821649be0327a1961eb8205
+          image: ghcr.io/jefflouisma/wireguard:3.25.1-202612200208@sha256:b4d43228bf6520171e9e237282bd3ef12c73a5d58d322ab3ae2c9f172c1c3df3
           securityContext:
             runAsUser: 0
             runAsGroup: 0
@@ -123,7 +123,7 @@ spec:
         # Holds the pod (and its network namespace) open. No capabilities, no
         # key material, not root. The interface stays configured while it runs.
         - name: wireguard
-          image: ghcr.io/jefflouisma/wireguard:3.25.1-202612200158@sha256:9e5584f282d30e4c7cef8ce3cc10a1d809aa38337821649be0327a1961eb8205
+          image: ghcr.io/jefflouisma/wireguard:3.25.1-202612200208@sha256:b4d43228bf6520171e9e237282bd3ef12c73a5d58d322ab3ae2c9f172c1c3df3
           securityContext:
             runAsUser: 65532
             runAsGroup: 65532
