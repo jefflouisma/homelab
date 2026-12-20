@@ -20,7 +20,12 @@ on:
     paths:
       - "barleta/apps/wireguard/**"
       - ".github/workflows/wireguard-image.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Publish and deploy a fresh build even if no package changed
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -133,6 +138,10 @@ jobs:
             fi
           else
             echo "first published image" > "$TMPDIR/changes.txt"
+          fi
+          if [ "${{ inputs.force }}" = true ]; then
+            PUBLISH=true
+            echo "manual rebuild requested" >> "$TMPDIR/changes.txt"
           fi
           echo "Deployed: ${CURRENT:-none}"
           echo "Publish: $PUBLISH"

@@ -21,6 +21,8 @@ Only `setup` runs as root, and NET_ADMIN is its only capability. The long-runnin
 
 The image (`image/Dockerfile`) is Alpine with `wireguard-tools-wg`, `iproute2-minimal` and `nftables`. [wireguard-image.yml](../../../.github/workflows/wireguard-image.yml) runs daily at 11:17 UTC, on pushes that touch this directory, and on demand. It rebuilds from the newest Alpine 3.x with every package upgrade and runs the Deployment's real `setup` script in the candidate image on the runner's kernel. It then compares the installed packages with those of the deployed image. When they differ, it pushes `ghcr.io/jefflouisma/wireguard:<alpine>-<UTC timestamp>` and commits the new `tag@digest` to `wireguard.yaml` on `main`. Argo CD syncs that commit and recreates the pod, which interrupts the tunnel for a few seconds. Clients reconnect on their own.
 
+To deploy a fresh build at once, run the workflow manually with `force` checked (`gh workflow run wireguard-image.yml -f force=true`).
+
 GitHub disables scheduled workflows after 60 days without repository activity. If that happens, re-enable the workflow in the Actions tab.
 
 The WireGuard protocol itself is the Ubuntu kernel module, so its fixes arrive with Ubuntu kernel updates (unattended-upgrades) and take effect after a reboot.
